@@ -9,6 +9,8 @@ import { useAppData } from "@/lib/meta-context";
 const STORAGE_KEY = "vd_cart";
 /** An item chosen while signed out, added once the visitor has signed in or registered. */
 const PENDING_KEY = "vd_cart_pending";
+/** Who the stored cart belongs to, so it never carries over to someone else or a signed-out visitor. */
+const OWNER_KEY = "vd_cart_owner";
 
 interface CartValue {
   items: CartItemInput[];
@@ -49,6 +51,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setReady(true);
   }, []);
+
+  // The cart belongs to the signed-in account: signing out, or someone else signing in, starts from an empty cart.
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      const owner = localStorage.getItem(OWNER_KEY);
+      if (!userId) {
+        setItems([]);
+        localStorage.removeItem(OWNER_KEY);
+      } else {
+        if (owner && owner !== userId) setItems([]);
+        localStorage.setItem(OWNER_KEY, userId);
+      }
+    } catch { if (!userId) setItems([]); }
+    if (!userId) setDrawer({ open: false, justAdded: false });
+  }, [userId, ready]);
 
   useEffect(() => {
     if (!ready) return;

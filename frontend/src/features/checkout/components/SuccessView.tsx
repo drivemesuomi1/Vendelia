@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import { useI18n } from "@/i18n/I18nProvider";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useCart } from "@/features/cart/store";
 import { VoucherCard } from "@/features/vouchers/components/VoucherCard";
 import { downloadOrderPdf, fetchOrder } from "../api";
 import { CheckoutSteps } from "./CheckoutSteps";
@@ -18,10 +19,16 @@ export function SuccessView({ orderId }: { orderId: string }) {
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
+  const { clear: clearCart } = useCart();
 
   useEffect(() => {
     fetchOrder(orderId).then(setOrder).catch(() => setFailed(true));
   }, [orderId]);
+
+  // A confirmed order (also after returning from an external payment page) always leaves the cart empty.
+  useEffect(() => {
+    if (order && (order.status === "paid" || order.status === "test_unpaid")) clearCart();
+  }, [order, clearCart]);
 
   if (failed) {
     return (
