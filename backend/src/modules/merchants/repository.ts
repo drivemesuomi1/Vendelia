@@ -6,7 +6,27 @@ export interface ProvisioningOperation {
   id: string; merchant_id: string; auth_user_id: string; login_email: string; details_hash: string;
   state: 'pending' | 'complete'; last_error: string | null;
 }
-import type { AdminMerchantDTO, AdminMerchantInput, MerchantStatus, MerchantDealDTO, BusinessIdMatch } from '@vendelia/shared';
+import type { AdminMerchantDTO, AdminMerchantInput, AdminMerchantPaymentsInput, MerchantOwnPaymentsDTO, MerchantPaymentsDTO, MerchantStatus, MerchantDealDTO, BusinessIdMatch, VismaApplicationStatus } from '@vendelia/shared';
+
+interface VismaRow {
+  status: string; visma_application_status: VismaApplicationStatus; visma_sub_merchant_id: number | null;
+  visma_commission_level: string | null; visma_application_id: string | null; visma_status_updated_at: string | null;
+}
+
+/** Visma Pay's application form, where the business fills in and signs its application (no login needed). */
+export const VISMA_SIGNUP_URL = 'https://signup.vismapay.com';
+
+/** Same rule as checkout: an active business whose Visma Pay application is approved and sub-merchant ID known. */
+function merchantPayments(row: VismaRow): MerchantPaymentsDTO {
+  const formOpen = row.visma_application_status === 'in_progress' || row.visma_application_status === 'signing_error';
+  return {
+    signupUrl: formOpen && row.visma_application_id ? `${VISMA_SIGNUP_URL}/${encodeURIComponent(row.visma_application_id)}` : null,
+    applicationStatus: row.visma_application_status ?? 'not_started', subMerchantId: row.visma_sub_merchant_id,
+    commissionLevel: row.visma_commission_level, applicationId: row.visma_application_id,
+    statusUpdatedAt: row.visma_status_updated_at ? new Date(row.visma_status_updated_at).toISOString() : null,
+    ready: row.status === 'active' && row.visma_application_status === 'completed' && !!row.visma_sub_merchant_id,
+  };
+}
 
 export class DuplicateBusinessIdProblem extends HttpProblem {
   constructor(public readonly businesses: BusinessIdMatch[]) { super(409, 'business_id_confirmation_required'); }
@@ -21,10 +41,15 @@ export class MerchantRepository {
         m.city_id AS "cityId", m.category_id AS "categoryId", m.status,
         to_json(m.created_at) AS "createdAt", to_json(m.updated_at) AS "updatedAt",
         (SELECT count(*)::int FROM public.deals d WHERE d.merchant_id = m.id) AS "dealCount",
-        (SELECT count(*)::int FROM public.deals d WHERE d.merchant_id = m.id AND d.status = 'live') AS "liveDealCount"
+        (SELECT count(*)::int FROM public.deals d WHERE d.merchant_id = m.id AND d.status = 'live') AS "liveDealCount",
+        m.visma_application_status, m.visma_sub_merchant_id, m.visma_commission_level, m.visma_application_id,
+        to_json(m.visma_status_updated_at) AS visma_status_updated_at
       FROM public.merchants m WHERE (${id}::uuid IS NULL OR m.id = ${id}::uuid)
       ORDER BY m.created_at DESC, m.id`;
-    return rows.map(row => ({ ...row, createdAt: new Date(row.createdAt).toISOString(), updatedAt: new Date(row.updatedAt).toISOString() })) as AdminMerchantDTO[];
+    return rows.map(({ visma_application_status, visma_sub_merchant_id, visma_commission_level, visma_application_id, visma_status_updated_at, ...row }) => ({
+      ...row, createdAt: new Date(row.createdAt).toISOString(), updatedAt: new Date(row.updatedAt).toISOString(),
+      payments: merchantPayments({ status: row.status, visma_application_status, visma_sub_merchant_id, visma_commission_level, visma_application_id, visma_status_updated_at }),
+    })) as AdminMerchantDTO[];
   }
   async ownDeals(merchantId: string): Promise<MerchantDealDTO[]> {
     const rows = await this.sql`
@@ -94,6 +119,26 @@ export class MerchantRepository {
   }
   async recordProvisioningError(id: string, code: string) {
     await this.sql`UPDATE public.merchant_account_provisioning SET last_error=${code},updated_at=now() WHERE id=${id} AND state='pending'`;
+  }
+  /** Records what Visma Pay reported for the business (Boarding API status, or Partner Portal by hand). */
+  async setPayments(id: string, input: AdminMerchantPaymentsInput): Promise<boolean> {
+    const rows = await this.sql`UPDATE public.merchants SET
+        visma_application_status = ${input.applicationStatus}, visma_sub_merchant_id = ${input.subMerchantId},
+        visma_commission_level = ${input.commissionLevel}, visma_application_id = ${input.applicationId},
+        visma_status_updated_at = CASE WHEN visma_application_status IS DISTINCT FROM ${input.applicationStatus}
+          THEN now() ELSE visma_status_updated_at END,
+        updated_at = now()
+      WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+  /** The business's own payment status for its portal; no keys or commission codes. */
+  async ownPayments(merchantId: string): Promise<MerchantOwnPaymentsDTO> {
+    const [row] = await this.sql<VismaRow[]>`SELECT status, visma_application_status, visma_sub_merchant_id, visma_commission_level,
+        visma_application_id, to_json(visma_status_updated_at) AS visma_status_updated_at
+      FROM public.merchants WHERE id = ${merchantId}`;
+    if (!row) throw new HttpProblem(404, 'not_found');
+    const payments = merchantPayments(row);
+    return { applicationStatus: payments.applicationStatus, ready: payments.ready, signupUrl: payments.signupUrl };
   }
   async setStatus(id: string, status: MerchantStatus): Promise<boolean> {
     const rows = await this.sql`UPDATE public.merchants SET status = ${status}, updated_at = now() WHERE id = ${id} RETURNING id`;

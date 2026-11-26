@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import type { AdminDealDTO, AdminMerchantDTO } from "@vendelia/shared";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Icon } from "@/components/ui/Icon";
@@ -8,9 +9,11 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { formatDate, formatMoney, loc } from "@/lib/format";
 import { useAppData } from "@/lib/meta-context";
 import { DealChip } from "@/features/portal-demo/DealChip";
+import { MerchantPaymentsPanel } from "./MerchantPaymentsPanel";
 
 /** Persisted business profile with its deals. Each deal opens its own review page. */
-export function StoredBusinessDetail({ merchant: b, deals }: { merchant: AdminMerchantDTO; deals: AdminDealDTO[] }) {
+export function StoredBusinessDetail({ merchant, deals }: { merchant: AdminMerchantDTO; deals: AdminDealDTO[] }) {
+  const [b, setMerchant] = useState(merchant);
   const { t, locale } = useI18n();
   const { meta } = useAppData();
   const base = `/${locale}/admin`;
@@ -90,6 +93,7 @@ export function StoredBusinessDetail({ merchant: b, deals }: { merchant: AdminMe
         </section>
 
         <aside className="stack">
+          <MerchantPaymentsPanel key={b.updatedAt} merchant={b} onSaved={setMerchant} />
           {[[t("admin.bd.details.title"), details], [t("admin.bd.contact"), contact]].map(([title, rows]) => (
             <section className="panel" key={String(title)}>
               <div className="panel-h"><h2>{String(title)}</h2></div>

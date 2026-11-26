@@ -53,7 +53,7 @@ it('creates separate shared-ID accounts, resumes retries, prevents takeovers, an
     CREATE TABLE auth.users(id uuid PRIMARY KEY, email text UNIQUE, email_confirmed_at timestamptz, deleted_at timestamptz, banned_until timestamptz);`);
   await sql.unsafe(await fixture('./fixtures/catalogue-schema.sql'));
   await sql.unsafe(await fixture('../sql/seed-catalogue.sql'));
-  for (const name of ['002_profiles.sql','003_auth_sessions.sql','004_merchant_contact_and_classification.sql','005_merchant_members.sql','006_merchant_account_provisioning.sql','006_merchant_account_provisioning.sql', '010_shared_business_ids.sql', '010_shared_business_ids.sql']) {
+  for (const name of ['002_profiles.sql','003_auth_sessions.sql','004_merchant_contact_and_classification.sql','005_merchant_members.sql','006_merchant_account_provisioning.sql','006_merchant_account_provisioning.sql', '010_shared_business_ids.sql', '010_shared_business_ids.sql', '001_orders_vouchers.sql', '012_visma_pay.sql', '012_visma_pay.sql']) {
     await sql.begin(async tx => { await tx.unsafe('SET LOCAL client_min_messages=warning;\n'+await fixture(`../sql/migrations/${name}`)); });
   }
   const adminId = '00000000-0000-4000-8000-000000000001';

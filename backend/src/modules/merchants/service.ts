@@ -1,4 +1,4 @@
-import type { AdminMerchantCreateInput, Locale, MerchantStatus } from '@vendelia/shared';
+import type { AdminMerchantCreateInput, AdminMerchantPaymentsInput, Locale, MerchantStatus } from '@vendelia/shared';
 import { HttpProblem } from '../../errors';
 import type { Mailer } from '../vouchers/mailer';
 import type { MerchantProvisioningService } from './provisioning';
@@ -39,6 +39,10 @@ export class MerchantService {
     // Only a password set in this request is emailed; a replayed/recovered account keeps its original one.
     if (login?.passwordSet && input.login) login.emailed = await this.sendSignIn(merchant.name, input.login, locale);
     return { merchant, ...(login ? { login } : {}) };
+  }
+  async setPayments(id: string, input: AdminMerchantPaymentsInput) {
+    if (!await this.repository.setPayments(id, input)) throw new HttpProblem(404, 'not_found');
+    return this.get(id);
   }
   async setStatus(id: string, status: MerchantStatus) {
     if (!await this.repository.setStatus(id, status)) throw new HttpProblem(404, 'not_found');

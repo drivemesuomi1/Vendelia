@@ -1,6 +1,6 @@
 "use client";
 
-import type { DealInput, RedeemLookupDTO } from "@vendelia/shared";
+import type { DealInput, MerchantOwnPaymentsDTO, RedeemLookupDTO } from "@vendelia/shared";
 import { api } from "@/lib/api-client";
 
 export const createDeal = (input: DealInput) => api<{ id: string; slug: string; status: string }>("/api/merchant/deals", { body: input });
@@ -32,6 +32,9 @@ export async function uploadImage(file: File, endpoint = "/api/merchant/uploads"
   const dataUrl = await resizeImage(file);
   return api<{ url: string }>(endpoint, { body: { contentType: "image/jpeg", data: dataUrl.slice(dataUrl.indexOf(",") + 1) } });
 }
+
+/** Whether customers can pay for this business's deals yet (its Visma Pay application is approved). */
+export const fetchPaymentStatus = () => api<MerchantOwnPaymentsDTO>("/api/merchant/payments");
 
 export const lookupVoucher = (code: string) => api<RedeemLookupDTO>("/api/merchant/vouchers/lookup", { body: { code } });
 export const redeemVoucher = (code: string) => api<RedeemLookupDTO>("/api/merchant/vouchers/redeem", { body: { code } });

@@ -34,6 +34,45 @@ export const adminMerchantCreateSchema = adminMerchantSchema.extend({
 }).strict();
 export type AdminMerchantCreateInput = z.infer<typeof adminMerchantCreateSchema>;
 
+/**
+ * Visma Pay merchant application status (Boarding API). Every business signs its own Visma Pay application;
+ * checkout opens for its deals only at "completed", once its sub-merchant ID is recorded.
+ */
+export const VISMA_APPLICATION_STATUSES = ['not_started', 'in_progress', 'awaiting_signature', 'signing_error', 'signed', 'completed', 'signature_cancelled', 'rejected'] as const;
+export const vismaApplicationStatusSchema = z.enum(VISMA_APPLICATION_STATUSES);
+export type VismaApplicationStatus = z.infer<typeof vismaApplicationStatusSchema>;
+export const adminMerchantPaymentsSchema = z.object({
+  applicationStatus: vismaApplicationStatusSchema,
+  subMerchantId: z.number().int().positive().max(2147483647).nullable(),
+  commissionLevel: z.string().trim().max(64).transform(v => v || null).nullable(),
+  applicationId: z.string().trim().max(128).transform(v => v || null).nullable(),
+}).strict().superRefine((value, ctx) => {
+  if (value.applicationStatus === 'completed' && !value.subMerchantId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subMerchantId'], message: 'required' });
+  }
+});
+export type AdminMerchantPaymentsInput = z.infer<typeof adminMerchantPaymentsSchema>;
+
+/** A business's Visma Pay setup, as admins see it. */
+export interface MerchantPaymentsDTO {
+  applicationStatus: VismaApplicationStatus;
+  subMerchantId: number | null;
+  commissionLevel: string | null;
+  applicationId: string | null;
+  statusUpdatedAt: string | null;
+  /** Customers can pay for this business's deals. */
+  ready: boolean;
+  /** Visma Pay's application form for the business, while the business still has to fill it in. */
+  signupUrl: string | null;
+}
+
+/** What a business sees about its own Visma Pay application. */
+export interface MerchantOwnPaymentsDTO {
+  applicationStatus: VismaApplicationStatus;
+  ready: boolean;
+  signupUrl: string | null;
+}
+
 export interface BusinessIdMatch { id: string; name: string; companyName: string }
 
 export interface AdminMerchantDTO {
@@ -52,6 +91,7 @@ export interface AdminMerchantDTO {
   updatedAt: string;
   dealCount: number;
   liveDealCount: number;
+  payments: MerchantPaymentsDTO;
 }
 
 /** A business user's own saved deal list; no draft data from another merchant is included. */

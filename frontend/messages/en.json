@@ -218,7 +218,10 @@
     "emailFailed": "We couldn't email your voucher. You can download it here.",
     "downloadPdf": "Download voucher (PDF)",
     "downloadFailed": "The download didn't work. Please try again.",
-    "thanksOrder": "Thank you for your order!"
+    "thanksOrder": "Thank you for your order!",
+    "confirmingPayment": "Confirming your payment…",
+    "confirmingHint": "This usually takes a few seconds. Your vouchers will be emailed as soon as the payment is confirmed (order {number}).",
+    "tryAgain": "Try again"
   },
   "vouchers": {
     "signedInAs": "Signed in as {email}",
@@ -587,7 +590,21 @@
     "breakdownFor": "Showing: {name}",
     "allOptions": "Payout for each option",
     "testVoucher": "Test voucher, not paid",
-    "redeemNoUndo": "Redeeming can't be undone. Do it when you provide the service."
+    "redeemNoUndo": "Redeeming can't be undone. Do it when you provide the service.",
+    "pay": {
+      "title": "Online payments aren't on yet.",
+      "st": {
+        "not_started": "You can prepare your deals now. We'll send you the Visma Pay merchant application to sign.",
+        "in_progress": "Please fill in and sign your Visma Pay merchant application. No login is needed.",
+        "awaiting_signature": "Your Visma Pay merchant application is waiting for signatures from everyone authorised to sign for the company.",
+        "signed": "Visma Pay is reviewing your merchant application. This usually takes about three business days.",
+        "completed": "Visma Pay has approved your application. Payments open as soon as we've connected your account.",
+        "signature_cancelled": "Your Visma Pay merchant application was cancelled or wasn't signed within 30 days. Contact us and we'll send you a new one.",
+        "rejected": "Visma Pay didn't approve the merchant application. Contact us to find out what happens next.",
+        "signing_error": "Something went wrong while signing your Visma Pay application. Please open the form and try again, or contact us."
+      },
+      "openForm": "Open the Visma Pay application form"
+    }
   },
   "admin": {
     "refundScreen": {
@@ -1117,6 +1134,41 @@
       "note": "Saved straight away. The deal keeps its status.",
       "liveNote": "This deal is live. Your changes go on sale straight away, without a new review.",
       "keepNote": "The deal keeps its review status. The business sees your changes in its portal."
+    },
+    "pay": {
+      "title": "Visma Pay",
+      "hint": "The business's own Visma Pay merchant application. Customers can pay for its deals once the application is approved and the sub-merchant ID is filled in.",
+      "ready": "Payments on",
+      "notReady": "Payments off",
+      "status": "Application status",
+      "subMerchantId": "Sub-merchant ID",
+      "subMerchantHint": "From the Visma Pay merchant portal: Settings → Payment Channel Merchants.",
+      "commissionLevel": "Commission level (cp)",
+      "commissionHint": "Leave empty to use the default level. Visma Pay creates new levels on request.",
+      "applicationId": "Application ID",
+      "updated": "Status changed {date}",
+      "inactive": "This business isn't active, so customers can't pay for its deals.",
+      "st": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "awaiting_signature": "Awaiting signature",
+        "signed": "Signed – Visma Pay is reviewing it",
+        "completed": "Completed – approved",
+        "signature_cancelled": "Signature cancelled",
+        "rejected": "Rejected",
+        "signing_error": "Signing error"
+      },
+      "boardingHint": "Start the application here: Visma Pay fetches the company's registered details, we prefill the rest, and the business finishes and signs the form on Visma Pay's site. The status updates automatically.",
+      "formLink": "Application form for the business:",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "start": "Start Visma Pay application",
+      "started": "Application started. Send the form link to the business.",
+      "refresh": "Refresh status",
+      "refreshed": "Status updated from Visma Pay",
+      "remind": "Resend signing email",
+      "reminded": "Signing email sent again",
+      "manual": "Set status by hand (Partner Portal)"
     }
   },
   "errors": {
@@ -1203,7 +1255,17 @@
     "codeInvalid": "That code isn't right. Check it and try again.",
     "codeExpired": "The code has expired. Send a new code.",
     "mailUnavailable": "We couldn't send the email right now. Please try again shortly.",
-    "emailNotConfirmed": "Your account isn't finished yet. Create the account again to get a new code."
+    "emailNotConfirmed": "Your account isn't finished yet. Create the account again to get a new code.",
+    "paymentFailed": "The payment was cancelled or didn't go through, and you have not been charged. Your cart is still here, so you can try again.",
+    "merchantPaymentsPending": "One of the businesses in your cart can't take online payments yet. Remove its deals from the cart or try again later.",
+    "oneBusinessPerOrder": "Please buy deals from one business at a time.",
+    "refundProviderFailed": "Visma Pay didn't accept the refund, so the voucher is still active. Try again, or check the payment in the Visma Pay merchant portal.",
+    "invalidNumber": "Enter numbers only.",
+    "boardingUnavailable": "The Visma Pay Boarding API isn't set up on this server. Set the status by hand instead.",
+    "boardingExists": "This business already has an open Visma Pay application.",
+    "boardingFailed": "Visma Pay didn't accept the request. Check the business's details and try again; the reason is in the server log.",
+    "boardingMissing": "This business has no Visma Pay application yet.",
+    "boardingWrongState": "Visma Pay can only resend the signing email while the application is waiting for signatures."
   },
   "voucherCheck": {
     "title": "Voucher check",

@@ -12,6 +12,7 @@ import { buildVoucherEmail } from "../vouchers/email";
 import { buildRefundEmail } from "../vouchers/refund-email";
 import { buildRefundRequestEmail } from "../vouchers/refund-request-email";
 import type { Mailer } from "../vouchers/mailer";
+import { selectedMethods, type VismaCallback, type VismaPayClient, type VismaProduct } from "../../integrations/payments/visma-pay";
 import { renderVoucherPdf, type VoucherDocument } from "../vouchers/pdf";
 import { pick, voucherText } from "../vouchers/text";
 
@@ -84,15 +85,20 @@ export class OrderService {
     private readonly policy: PlatformConfig,
     private readonly config: OrderConfig,
     private readonly mailer: Mailer,
+    /** Visma Pay channel client; null when real payments are switched off. */
+    private readonly visma: VismaPayClient | null = null,
   ) {}
 
   /**
-   * Checkout. Real payments are not integrated yet, so only the temporary test checkout
-   * (PAYMENT_BYPASS) can create orders: they are stored and emailed as test/unpaid.
+   * Checkout. With Visma Pay on, a pending order is stored and the customer is sent to the payment page;
+   * vouchers are issued only when Visma Pay confirms the payment (markPaid). The temporary test checkout
+   * (PAYMENT_BYPASS + method "test") still stores and emails test/unpaid vouchers straight away.
    */
   async create(input: CheckoutInput, locale: Locale, customerId: string | null = null): Promise<CreateOrderResponse> {
-    if (!this.config.paymentBypass || input.payment.method !== TEST_PAYMENT_METHOD) {
-      throw new HttpProblem(503, "paymentUnavailable");
+    const testCheckout = this.config.paymentBypass && input.payment.method === TEST_PAYMENT_METHOD;
+    if (!testCheckout) {
+      if (!this.visma || input.payment.method === TEST_PAYMENT_METHOD) throw new HttpProblem(503, "paymentUnavailable");
+      return this.createPaid(input, locale, customerId);
     }
     const email = input.contact.email.toLowerCase();
     const allowed = this.config.bypassAllowedEmails;
@@ -152,6 +158,167 @@ export class OrderService {
     };
   }
 
+  /**
+   * Real checkout through the Visma Pay channel. Every product carries the business's sub-merchant ID and
+   * commission level, so Visma Pay settles each business directly and withholds Vendelia's commission.
+   */
+  private async createPaid(input: CheckoutInput, locale: Locale, customerId: string | null): Promise<CreateOrderResponse> {
+    const visma = this.visma!;
+    const { quote: priced, merchantOf } = await this.catalogue.priceOrder(input.items);
+    if (priced.unavailable.length || !priced.lines.length) throw new HttpProblem(409, "itemsUnavailable");
+
+    // Payments open per business only after Visma Pay has approved its merchant application.
+    const merchantIds = [...new Set(priced.lines.map((line) => merchantOf.get(line.dealId)!))];
+    const merchants = await this.sql<{ id: string; status: string; sub_id: number | null; app_status: string; cp: string | null }[]>`
+      SELECT id, status, visma_sub_merchant_id AS sub_id, visma_application_status AS app_status, visma_commission_level AS cp
+      FROM public.merchants WHERE id IN ${this.sql(merchantIds)}`;
+    const byId = new Map(merchants.map((m) => [m.id, m]));
+    if (merchantIds.some((id) => {
+      const m = byId.get(id);
+      return !m || m.status !== "active" || m.app_status !== "completed" || !m.sub_id;
+    })) throw new HttpProblem(409, "merchantPaymentsPending");
+    // wp3.2 shows one business as the seller, so a payment may hold only that business's products.
+    if (visma.version === "wp3.2" && merchantIds.length > 1) throw new HttpProblem(409, "oneBusinessPerOrder");
+
+    const email = input.contact.email.toLowerCase();
+    const accessToken = randomBytes(32).toString("base64url");
+    const recipient = input.gift.enabled ? input.gift.recipientName : null;
+    const createdAt = new Date().toISOString();
+    const order = await this.withUniqueRetry(() => this.sql.begin(async (tx) => {
+      const [created] = await tx<{ id: string; number: string }[]>`
+        INSERT INTO public.orders (number, status, is_test, locale, email, first_name, last_name, phone,
+          gift_recipient_name, gift_message, newsletter, payment_method, payment_provider, total_cents, vat_by_rate,
+          access_token_hash, created_at, customer_id)
+        VALUES (${newOrderNumber()}, 'pending', false, ${locale}, ${email}, ${input.contact.firstName},
+          ${input.contact.lastName}, ${input.contact.phone || null}, ${recipient},
+          ${input.gift.enabled ? input.gift.message || null : null}, ${input.newsletter},
+          ${input.payment.method}, 'visma', ${priced.totalCents}, ${JSON.stringify(priced.vatByRate)},
+          ${hashToken(accessToken)}, ${createdAt}, ${customerId})
+        RETURNING id, number`;
+      const products: VismaProduct[] = [];
+      for (const [index, line] of priced.lines.entries()) {
+        const merchant = byId.get(merchantOf.get(line.dealId)!)!;
+        const cp = merchant.cp || visma.defaultCommissionLevel;
+        const [item] = await tx<{ id: string }[]>`
+          INSERT INTO public.order_items (order_id, line_no, deal_id, option_id, qty, unit_price_cents, total_cents,
+            vat_bps, title, option_label, merchant_name, visma_sub_merchant_id, visma_commission_level)
+          VALUES (${created!.id}, ${index + 1}, ${line.dealId}, ${line.optionId}, ${line.qty}, ${line.unitPriceCents},
+            ${line.totalCents}, ${line.vatBps}, ${JSON.stringify(line.baseTitle ?? line.title)},
+            ${line.optionLabel ? JSON.stringify(line.optionLabel) : null}, ${line.merchantName}, ${merchant.sub_id}, ${cp})
+          RETURNING id`;
+        products.push(vismaProduct(item!.id, line, locale, merchant.sub_id!, cp));
+      }
+      return { ...created!, products };
+    }));
+
+    let token: string;
+    try {
+      token = await visma.createPaymentToken({
+        orderNumber: order.number, amountCents: priced.totalCents, email, lang: locale,
+        selected: selectedMethods(input.payment.method, input.payment.bank),
+        customer: { firstname: input.contact.firstName, lastname: input.contact.lastName, email },
+        products: order.products,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? `${error.message} ${(error as { errors?: string[] }).errors?.join("; ") ?? ""}` : String(error);
+      console.error(`Visma Pay payment could not be created for order ${order.number}:`, detail);
+      await this.sql`UPDATE public.orders SET status = 'failed', payment_failed_at = now() WHERE id = ${order.id} AND status = 'pending'`;
+      throw new HttpProblem(502, "paymentUnavailable");
+    }
+    await this.sql`UPDATE public.orders SET payment_token = ${token} WHERE id = ${order.id}`;
+    return {
+      orderId: order.id, number: order.number, accessToken, totalCents: priced.totalCents,
+      payment: { provider: "visma", action: "redirect", redirectUrl: visma.paymentPageUrl(token) },
+      test: false, emailSent: false,
+    };
+  }
+
+  /**
+   * Visma Pay return (browser) and notify (server) calls. The AUTHCODE proves Visma Pay sent it; anything but
+   * a plain success is checked again with check_payment_status, because a failed payment can still succeed later.
+   * Returns null when the call is not genuine or names no Vendelia order.
+   */
+  async handleVismaCallback(query: VismaCallback): Promise<{ orderId: string; locale: Locale; outcome: "paid" | "pending" | "failed" } | null> {
+    if (!this.visma || !this.visma.verifyCallback(query)) return null;
+    const [order] = await this.sql<{ id: string; locale: Locale; status: string }[]>`
+      SELECT id, locale, status FROM public.orders WHERE number = ${query.ORDER_NUMBER!} AND payment_provider = 'visma'`;
+    if (!order) return null;
+    const code = Number(query.RETURN_CODE);
+    const outcome = code === 0 ? "paid" as const : await this.providerOutcome(query.ORDER_NUMBER!, code === 1 || code === 10 ? "failed" : "pending");
+    await this.applyOutcome(order.id, outcome, query.SETTLED === "1", query.INCIDENT_ID || null);
+    // An order that was already paid stays paid, whatever a late callback says.
+    const [current] = await this.sql<{ status: string }[]>`SELECT status FROM public.orders WHERE id = ${order.id}`;
+    return { orderId: order.id, locale: order.locale, outcome: current?.status === "paid" ? "paid" : outcome };
+  }
+
+  /** Asks Visma Pay for a pending order's status, e.g. when the notify call cannot reach this server. */
+  private async refreshPending(orderId: string) {
+    if (!this.visma) return;
+    const [order] = await this.sql<{ number: string }[]>`
+      SELECT number FROM public.orders WHERE id = ${orderId} AND status = 'pending' AND payment_provider = 'visma'`;
+    if (!order) return;
+    const outcome = await this.providerOutcome(order.number, "pending");
+    // Only a definite answer changes the order; an abandoned payment page stays pending until its token expires.
+    if (outcome !== "pending") await this.applyOutcome(orderId, outcome, null, null);
+  }
+
+  private async providerOutcome(orderNumber: string, otherwise: "pending" | "failed"): Promise<"paid" | "pending" | "failed"> {
+    try {
+      const status = await this.visma!.checkPaymentStatus(orderNumber);
+      if (status.result === 0) return "paid";
+      if (status.result === 2 || status.result === 4) return "failed";
+      if (status.result === 3) return "pending";
+    } catch (error) {
+      console.error(`Visma Pay status check failed for order ${orderNumber}:`, error instanceof Error ? error.message : error);
+    }
+    return otherwise;
+  }
+
+  private async applyOutcome(orderId: string, outcome: "paid" | "pending" | "failed", settled: boolean | null, incidentId: string | null) {
+    if (outcome === "paid") await this.markPaid(orderId, settled);
+    if (outcome === "failed") {
+      await this.sql`UPDATE public.orders SET status = 'failed', payment_failed_at = now(), payment_incident_id = ${incidentId}
+        WHERE id = ${orderId} AND status = 'pending'`;
+    }
+  }
+
+  /**
+   * Issues the vouchers of a paid order and emails them, once. The order row is locked, so the return and notify
+   * calls arriving together cannot both issue vouchers. A failed order can still turn paid (late bank confirmation).
+   */
+  async markPaid(orderId: string, settled: boolean | null = null): Promise<boolean> {
+    const issued = await this.withUniqueRetry(() => this.sql.begin(async (tx) => {
+      const [order] = await tx<{ status: string; gift_recipient_name: string | null }[]>`
+        SELECT status, gift_recipient_name FROM public.orders WHERE id = ${orderId} FOR UPDATE`;
+      if (!order || (order.status !== "pending" && order.status !== "failed")) return false;
+      const items = await tx<{ id: string; deal_id: string; option_id: string; qty: number; unit_price_cents: number; merchant_id: string }[]>`
+        SELECT oi.id, oi.deal_id, oi.option_id, oi.qty, oi.unit_price_cents, d.merchant_id
+        FROM public.order_items oi JOIN public.deals d ON d.id = oi.deal_id
+        WHERE oi.order_id = ${orderId} ORDER BY oi.line_no`;
+      // Validity and the cancellation window start when the payment is confirmed.
+      const now = new Date();
+      const issuedAt = now.toISOString();
+      const expiresAt = voucherExpiry(now, this.policy.voucherValidityMonths).toISOString();
+      const cancellableUntil = addDays(now, this.policy.refundWindowDays).toISOString();
+      for (const item of items) {
+        for (let unit = 0; unit < item.qty; unit++) {
+          const code = newVoucherCode();
+          await tx`
+            INSERT INTO public.vouchers (code, qr_payload, order_id, order_item_id, deal_id, option_id, merchant_id,
+              is_test, price_cents, recipient_name, issued_at, expires_at, cancellable_until)
+            VALUES (${code}, ${voucherQrPayload(this.config.siteUrl, code)}, ${orderId}, ${item.id}, ${item.deal_id},
+              ${item.option_id}, ${item.merchant_id}, false, ${item.unit_price_cents}, ${order.gift_recipient_name},
+              ${issuedAt}, ${expiresAt}, ${cancellableUntil})`;
+        }
+      }
+      await tx`UPDATE public.orders SET status = 'paid', paid_at = ${issuedAt}, payment_settled = ${settled},
+        payment_failed_at = NULL WHERE id = ${orderId}`;
+      return true;
+    }));
+    if (issued) await this.sendVoucherEmail(orderId);
+    return issued;
+  }
+
   /** Builds the PDF from what was saved, emails it, and records the outcome on the order. */
   async sendVoucherEmail(orderId: string): Promise<boolean> {
     const loaded = await this.load(orderId);
@@ -179,8 +346,12 @@ export class OrderService {
 
   /** Order with its vouchers, for the guest holding the order's access token. */
   async get(orderId: string, token: string | undefined): Promise<OrderDTO | null> {
-    const loaded = await this.authorized(orderId, token);
+    let loaded = await this.authorized(orderId, token);
     if (!loaded) return null;
+    if (loaded.order.status === "pending") {
+      await this.refreshPending(orderId);
+      loaded = (await this.load(orderId)) ?? loaded;
+    }
     return this.toDto(loaded);
   }
 
@@ -377,15 +548,30 @@ export class OrderService {
     };
   }
 
-  /** Support can refund an unused voucher even after cancellation/expiry; no provider money movement. */
+  /**
+   * Support can refund an unused voucher even after cancellation/expiry. A voucher paid through Visma Pay is
+   * refunded there first (one product unit, so the right business is debited from its next settlement); if
+   * Visma Pay refuses, the voucher stays active. Test vouchers move no money.
+   */
   async refundForAdmin(rawCode: string): Promise<AdminVoucherDTO> {
     const parsed = voucherCodeSchema.safeParse(rawCode);
     if (!parsed.success) throw new HttpProblem(400, 'invalidVoucherCode');
-    const [updated] = await this.sql<{ code: string }[]>`
-      UPDATE public.vouchers SET status = 'refunded', refunded_at = now()
-      WHERE code = ${parsed.data} AND status IN ('active', 'expired')
-        AND redeemed_at IS NULL AND refunded_at IS NULL
-      RETURNING code`;
+    const [updated] = await this.sql.begin(async (tx) => {
+      const [eligible] = await tx<{ id: string; order_item_id: string; number: string; email: string; provider: string | null; is_test: boolean }[]>`
+        SELECT v.id, v.order_item_id, o.number, o.email, o.payment_provider AS provider, (v.is_test OR o.is_test) AS is_test
+        FROM public.vouchers v JOIN public.orders o ON o.id = v.order_id
+        WHERE v.code = ${parsed.data} AND v.status IN ('active', 'expired') AND v.redeemed_at IS NULL AND v.refunded_at IS NULL
+        FOR UPDATE OF v`;
+      if (!eligible) return [];
+      let refundId: string | null = null;
+      if (eligible.provider === 'visma' && !eligible.is_test) {
+        if (!this.visma) throw new HttpProblem(503, 'paymentUnavailable');
+        refundId = await this.refundAtVisma(eligible.number, eligible.order_item_id, eligible.email);
+      }
+      return tx<{ code: string }[]>`
+        UPDATE public.vouchers SET status = 'refunded', refunded_at = now(), provider_refund_id = ${refundId}
+        WHERE id = ${eligible.id} RETURNING code`;
+    });
     const voucher = await this.adminVoucher(parsed.data);
     if (!voucher) throw new HttpProblem(404, 'voucher_not_found');
     if (!updated) throw new HttpProblem(409, voucher.status === 'redeemed' || voucher.redeemedAt
@@ -405,6 +591,21 @@ export class OrderService {
       await this.mailer.send({ to: voucher.order.email, attachments: [], ...mail });
     } catch (error) {
       console.error(`Refund email failed for ${voucher.code}:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  /** One unit of the order line the voucher belongs to; Visma Pay's own product ID comes from get_payment. */
+  private async refundAtVisma(orderNumber: string, orderItemId: string, email: string): Promise<string> {
+    try {
+      const { result, payment } = await this.visma!.getPayment(orderNumber);
+      const product = result === 0 ? payment?.payment_products?.find((p) => p.id === orderItemId) : undefined;
+      if (!product) throw new Error(`product ${orderItemId} not found in payment (result ${result})`);
+      const refund = await this.visma!.createRefund(orderNumber, [{ product_id: product.product_id, count: 1 }], email);
+      return refund.refundId;
+    } catch (error) {
+      const detail = error instanceof Error ? `${error.message} ${(error as { errors?: string[] }).errors?.join("; ") ?? ""}` : String(error);
+      console.error(`Visma Pay refund failed for order ${orderNumber}:`, detail);
+      throw new HttpProblem(502, 'refundProviderFailed');
     }
   }
 
@@ -677,6 +878,20 @@ export class OrderService {
       }
     }
   }
+}
+
+/** One order line as a Visma Pay channel product. Prices are per unit; price × count sums to the order total. */
+export function vismaProduct(id: string, line: { qty: number; unitPriceCents: number; vatBps: number; title: LocalizedText; baseTitle?: LocalizedText | null; optionLabel: LocalizedText | null },
+  locale: Locale, subMerchantId: number, commissionLevel: string): VismaProduct {
+  const option = line.optionLabel ? pick(line.optionLabel, locale) : "";
+  const title = [pick(line.baseTitle ?? line.title, locale), option].filter(Boolean).join(" – ");
+  return {
+    id, title: title.slice(0, 120), count: line.qty, type: 1,
+    price: line.unitPriceCents,
+    pretax_price: Math.round((line.unitPriceCents * 10000) / (10000 + line.vatBps)),
+    tax: line.vatBps / 100,
+    merchant_id: subMerchantId, cp: commissionLevel,
+  };
 }
 
 /** The voucher card shows the booking steps as one paragraph. */

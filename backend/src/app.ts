@@ -25,12 +25,15 @@ import { OrderService } from "./modules/orders/service";
 import { createMailer, type Mailer } from "./modules/vouchers/mailer";
 import { businessRoutes } from "./modules/business/routes";
 import { HttpProblem } from "./errors";
-import { orderConfig, platformConfig, type OrderConfig, type PlatformConfig } from "./config";
+import { VismaPayClient } from "./integrations/payments/visma-pay";
+import { VismaBoardingClient } from "./integrations/payments/visma-boarding";
+import { BoardingService } from "./modules/merchants/boarding";
+import { boardingConfig, orderConfig, platformConfig, type OrderConfig, type PlatformConfig } from "./config";
 
 export function buildApp(database: Sql, options: {
   config?: PlatformConfig; orders?: OrderConfig; mailer?: Mailer; logger?: boolean;
   auth?: AuthConfig; passwordProvider?: PasswordProvider; oauthProvider?: OAuthProvider; userProvisioner?: UserProvisioner; passwordAdmin?: SignupAdmin;
-  dealImages?: DealImageStorage;
+  dealImages?: DealImageStorage; visma?: VismaPayClient | null; boarding?: VismaBoardingClient | null;
 } = {}) {
   const app = Fastify({ logger: options.logger ?? false });
   const authSettings = options.auth ?? authConfig();
@@ -40,7 +43,8 @@ export function buildApp(database: Sql, options: {
   const ordersConfig = options.orders ?? orderConfig();
   const service = new CatalogueService(repository, { ...config, paymentBypass: ordersConfig.paymentBypass });
   const mailer = options.mailer ?? createMailer(ordersConfig.mail);
-  const orders = new OrderService(database, service, config, ordersConfig, mailer);
+  const visma = options.visma !== undefined ? options.visma : ordersConfig.visma ? new VismaPayClient(ordersConfig.visma) : null;
+  const orders = new OrderService(database, service, config, ordersConfig, mailer, visma);
   app.register(cors, { origin: process.env.FRONTEND_URL ?? "http://localhost:3000", credentials: true });
   // Nothing is cached unless a route says otherwise (only immutable deal photos do).
   app.addHook("onSend", async (_request, reply) => { if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store"); });
@@ -84,7 +88,11 @@ export function buildApp(database: Sql, options: {
   const provisioning = new MerchantProvisioningService(merchantRepository,
     options.userProvisioner ?? supabaseAdmin);
   const merchantMail = { siteUrl: ordersConfig.siteUrl, supportEmail: ordersConfig.mail.businessReplyTo };
-  app.register(merchantRoutes, { service: new MerchantService(merchantRepository, provisioning, mailer, merchantMail), auth: authService });
+  const merchantService = new MerchantService(merchantRepository, provisioning, mailer, merchantMail);
+  const boardingSettings = options.boarding !== undefined ? null : boardingConfig();
+  const boarding = new BoardingService(database, merchantService,
+    options.boarding !== undefined ? options.boarding : boardingSettings ? new VismaBoardingClient(boardingSettings) : null);
+  app.register(merchantRoutes, { service: merchantService, auth: authService, boarding });
   app.register(dealRoutes, { repository: new DealRepository(database), auth: authService, origins: authSettings.origins,
     images: options.dealImages ?? new SupabaseDealImageStorage() });
   // Reset links point at authSettings.siteUrl: the public site in production, the local frontend in development.

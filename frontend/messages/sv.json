@@ -218,7 +218,10 @@
     "emailFailed": "Det gick inte att skicka presentkortet per e-post. Du kan ladda ner det här.",
     "downloadPdf": "Ladda ner presentkortet (PDF)",
     "downloadFailed": "Nedladdningen misslyckades. Försök igen.",
-    "thanksOrder": "Tack för din beställning!"
+    "thanksOrder": "Tack för din beställning!",
+    "confirmingPayment": "Din betalning bekräftas…",
+    "confirmingHint": "Det brukar ta några sekunder. Presentkorten skickas till din e-post så snart betalningen är bekräftad (beställning {number}).",
+    "tryAgain": "Försök igen"
   },
   "vouchers": {
     "signedInAs": "Inloggad: {email}",
@@ -587,7 +590,21 @@
     "breakdownFor": "Visar: {name}",
     "allOptions": "Utbetalning per alternativ",
     "testVoucher": "Testvoucher, inte betald",
-    "redeemNoUndo": "Inlösen kan inte ångras. Gör det när du utför tjänsten."
+    "redeemNoUndo": "Inlösen kan inte ångras. Gör det när du utför tjänsten.",
+    "pay": {
+      "title": "Onlinebetalningar är inte på ännu.",
+      "st": {
+        "not_started": "Du kan förbereda dina erbjudanden redan nu. Vi skickar Visma Pays handlaransökan till dig för underskrift.",
+        "in_progress": "Fyll i och underteckna din handlaransökan hos Visma Pay. Ingen inloggning behövs.",
+        "awaiting_signature": "Din handlaransökan hos Visma Pay väntar på underskrifter från alla som har rätt att teckna företaget.",
+        "signed": "Visma Pay granskar din handlaransökan. Det tar vanligtvis cirka tre arbetsdagar.",
+        "completed": "Visma Pay har godkänt din ansökan. Betalningarna öppnas så snart vi har kopplat ditt konto.",
+        "signature_cancelled": "Din handlaransökan hos Visma Pay avbröts eller undertecknades inte inom 30 dagar. Kontakta oss så skickar vi en ny.",
+        "rejected": "Visma Pay godkände inte handlaransökan. Kontakta oss så berättar vi hur vi går vidare.",
+        "signing_error": "Något gick fel när din Visma Pay-ansökan undertecknades. Öppna formuläret och försök igen, eller kontakta oss."
+      },
+      "openForm": "Öppna Visma Pays ansökningsformulär"
+    }
   },
   "admin": {
     "refundScreen": {
@@ -1117,6 +1134,41 @@
       "note": "Sparas direkt. Erbjudandet behåller sin status.",
       "liveNote": "Erbjudandet är till salu. Dina ändringar syns direkt, utan ny granskning.",
       "keepNote": "Erbjudandet behåller sin granskningsstatus. Företaget ser dina ändringar i sin portal."
+    },
+    "pay": {
+      "title": "Visma Pay",
+      "hint": "Företagets egen handlaransökan hos Visma Pay. Kunderna kan betala för dess erbjudanden när ansökan är godkänd och underhandlar-ID:t är ifyllt.",
+      "ready": "Betalningar på",
+      "notReady": "Betalningar av",
+      "status": "Ansökans status",
+      "subMerchantId": "Underhandlar-ID",
+      "subMerchantHint": "Från Visma Pays handlarportal: Inställningar → Betalkanalens handlare.",
+      "commissionLevel": "Provisionsnivå (cp)",
+      "commissionHint": "Lämna tomt för att använda standardnivån. Visma Pay skapar nya nivåer på begäran.",
+      "applicationId": "Ansökans ID",
+      "updated": "Status ändrades {date}",
+      "inactive": "Företaget är inte aktivt, så kunderna kan inte betala för dess erbjudanden.",
+      "st": {
+        "not_started": "Inte påbörjad",
+        "in_progress": "Pågår",
+        "awaiting_signature": "Väntar på underskrift",
+        "signed": "Undertecknad – Visma Pay granskar",
+        "completed": "Klar – godkänd",
+        "signature_cancelled": "Underskriften avbruten",
+        "rejected": "Avslagen",
+        "signing_error": "Fel vid underskrift"
+      },
+      "boardingHint": "Starta ansökan här: Visma Pay hämtar företagets registeruppgifter, vi förifyller resten, och företaget fyller i och undertecknar formuläret på Visma Pays webbplats. Statusen uppdateras automatiskt.",
+      "formLink": "Företagets ansökningsformulär:",
+      "copy": "Kopiera länk",
+      "copied": "Länken kopierad",
+      "start": "Starta Visma Pay-ansökan",
+      "started": "Ansökan startad. Skicka formulärlänken till företaget.",
+      "refresh": "Uppdatera status",
+      "refreshed": "Status uppdaterad från Visma Pay",
+      "remind": "Skicka underskriftsmejlet igen",
+      "reminded": "Underskriftsmejlet skickades igen",
+      "manual": "Ange status manuellt (Partner Portal)"
     }
   },
   "errors": {
@@ -1203,7 +1255,17 @@
     "codeInvalid": "Koden stämmer inte. Kontrollera den och försök igen.",
     "codeExpired": "Koden har gått ut. Skicka en ny kod.",
     "mailUnavailable": "E-posten kunde inte skickas just nu. Försök igen om en stund.",
-    "emailNotConfirmed": "Kontot är inte klart. Skapa kontot igen för att få en ny verifieringskod."
+    "emailNotConfirmed": "Kontot är inte klart. Skapa kontot igen för att få en ny verifieringskod.",
+    "paymentFailed": "Betalningen avbröts eller gick inte igenom, och du har inte debiterats. Din varukorg finns kvar, så du kan försöka igen.",
+    "merchantPaymentsPending": "Ett av företagen i din varukorg kan inte ta emot onlinebetalningar ännu. Ta bort dess erbjudanden ur varukorgen eller försök igen senare.",
+    "oneBusinessPerOrder": "Köp erbjudanden från ett företag i taget.",
+    "refundProviderFailed": "Visma Pay godkände inte återbetalningen, så presentkortet är fortfarande giltigt. Försök igen eller kontrollera betalningen i Visma Pays handlarportal.",
+    "invalidNumber": "Ange endast siffror.",
+    "boardingUnavailable": "Visma Pays Boarding API är inte konfigurerat på den här servern. Ange statusen manuellt.",
+    "boardingExists": "Företaget har redan en öppen Visma Pay-ansökan.",
+    "boardingFailed": "Visma Pay godkände inte begäran. Kontrollera företagets uppgifter och försök igen; orsaken finns i serverloggen.",
+    "boardingMissing": "Företaget har ingen Visma Pay-ansökan ännu.",
+    "boardingWrongState": "Visma Pay kan skicka underskriftsmejlet igen endast när ansökan väntar på underskrifter."
   },
   "voucherCheck": {
     "title": "Kontroll av presentkort",

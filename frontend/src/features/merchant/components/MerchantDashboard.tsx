@@ -8,6 +8,8 @@ import { formatDate, formatMoney, loc } from '@/lib/format';
 import { useAppData } from '@/lib/meta-context';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
+import { fetchPaymentStatus } from '../api';
 import { splitPrice } from '@/features/portal-demo/money';
 import { toPreviewDeal } from '../preview';
 import { DealForm } from './DealForm';
@@ -49,6 +51,26 @@ function FeedbackNote({ dealId, note, reviewedAt, rejected }: { dealId: string; 
   );
 }
 
+/**
+ * Until Visma Pay approves the business's own merchant application, deals can be prepared but not paid for.
+ * Says where the application stands; nothing shows once payments are on (or if the status cannot be loaded).
+ */
+function PaymentsNotice() {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof fetchPaymentStatus>> | null>(null);
+  useEffect(() => { fetchPaymentStatus().then(setStatus).catch(() => setStatus(null)); }, []);
+  if (!status || status.ready) return null;
+  const tone = status.applicationStatus === 'rejected' || status.applicationStatus === 'signature_cancelled' ? 'warn' : 'indigo';
+  return (
+    <Notice className="mt" tone={tone} icon="info">
+      <p><b>{t('business.pay.title')}</b> {t(`business.pay.st.${status.applicationStatus}`)}</p>
+      {status.signupUrl && (
+        <p><a className="btn btn-primary btn-sm" href={status.signupUrl} target="_blank" rel="noopener noreferrer">{t('business.pay.openForm')}</a></p>
+      )}
+    </Notice>
+  );
+}
+
 /** Business home: one card per deal with its review state, the admin's feedback, and edit. */
 export function MerchantDashboard({ merchant, deals }: { merchant: Merchant; deals: MerchantDealCardDTO[] }) {
   const { t, locale } = useI18n();
@@ -62,6 +84,7 @@ export function MerchantDashboard({ merchant, deals }: { merchant: Merchant; dea
         <div><h1>{t('business.hello', { name: merchant.name })}</h1><p className="muted small">{t('business.myDealsSub')}</p></div>
         <Link className="btn btn-primary btn-sm" href={`${base}/deals/new`}><Icon name="plus" />{t('business.createDeal')}</Link>
       </header>
+      <PaymentsNotice />
 
       <section className="adm-kpis">
         {([['business.statAll', deals.length], ['business.inReview', count('pending')], ['admin.dr.live', count('live')], ['admin.dr.rejected', count('rejected')]] as const).map(([label, value]) => (

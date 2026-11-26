@@ -21,7 +21,7 @@ import { CheckoutSteps } from "./CheckoutSteps";
 type Errors = Record<string, string>;
 
 
-export function CheckoutForm() {
+export function CheckoutForm({ paymentResult }: { paymentResult?: "failed" | "error" } = {}) {
   const { t, locale } = useI18n();
   const { meta, user } = useAppData();
   const router = useRouter();
@@ -42,7 +42,7 @@ export function CheckoutForm() {
   });
   const [errors, setErrors] = useState<Errors>({});
   const [paying, setPaying] = useState<string | null>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(paymentResult ? "paymentFailed" : null);
   const summaryRef = useRef<HTMLDivElement>(null);
   // Temporary: while payments aren't integrated, the API may allow test orders that skip payment.
   const testMode = !!meta.paymentBypass;
@@ -272,7 +272,7 @@ export function CheckoutForm() {
           <p style={{ fontWeight: 600 }} role="status">
             {paying === TEST_PAYMENT_METHOD ? t("checkout.creatingVouchers") : t("checkout.redirecting", { method: paying ?? "" })}
           </p>
-          {paying !== TEST_PAYMENT_METHOD && <p className="hint">{t("checkout.mockNote")}</p>}
+          {paying !== TEST_PAYMENT_METHOD && <p className="hint">{t("checkout.redirectNote")}</p>}
         </div>
       </Dialog>
     </main>

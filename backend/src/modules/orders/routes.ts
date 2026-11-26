@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { checkoutSchema, demoAccountEnabled, localeSchema, redeemLookupSchema } from "@vendelia/shared";
 import type { OrderService } from "./service";
+import type { VismaCallback } from "../../integrations/payments/visma-pay";
 import type { AuthService } from "../auth/service";
 import { sessionToken } from "../auth/config";
 import { HttpProblem } from "../../errors";
@@ -18,6 +19,21 @@ export async function orderRoutes(app: FastifyInstance, { service, auth, origins
     const locale = localeSchema.catch("fi").parse(request.headers["x-locale"]);
     const user = await auth.current(sessionToken(request.headers.cookie));
     return reply.code(201).send(await service.create(parsed.data, locale, user?.id ?? null));
+  });
+
+  // Visma Pay sends the customer back here (GET) after the payment page.
+  app.get<{ Querystring: VismaCallback }>("/api/payments/visma/return", async (request, reply) => {
+    const result = await service.handleVismaCallback(request.query);
+    return continueTo(reply, !result ? "/fi/checkout?payment=error"
+      : result.outcome === "failed" ? `/${result.locale}/checkout?payment=failed`
+      : `/${result.locale}/checkout/success?order=${result.orderId}`);
+  });
+
+  // Visma Pay's server calls this (GET, same parameters) and retries until it gets HTTP 200.
+  app.get<{ Querystring: VismaCallback }>("/api/payments/visma/notify", async (request, reply) => {
+    const result = await service.handleVismaCallback(request.query);
+    if (!result) return reply.code(400).send({ error: "invalid_request", message: "Invalid callback" });
+    return { ok: true };
   });
 
   app.get<{ Params: { id: string } }>("/api/orders/:id", async (request, reply) => {
@@ -125,6 +141,21 @@ export async function orderRoutes(app: FastifyInstance, { service, auth, origins
 }
 
 const header = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+/**
+ * Forwards the customer back into the site from a page on our own origin. A plain redirect would still count as
+ * the bank's / Visma Pay's navigation, so the browser would leave out the SameSite=Strict session cookie and the
+ * customer would look signed out (checkout then sends them to sign-in). Paths are built from fixed parts only.
+ */
+function continueTo(reply: FastifyReply, path: string) {
+  const target = JSON.stringify(path).replace(/</g, "\\u003c");
+  const attr = path.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return reply.type("text/html; charset=utf-8").header("referrer-policy", "no-referrer").send(
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">`
+    + `<meta http-equiv="refresh" content="0;url=${attr}"><title>Vendelia</title></head>`
+    + `<body><p><a href="${attr}" data-next="${attr}">Vendelia</a></p>`
+    + `<script>location.replace(${target})</script></body></html>`);
+}
 
 function sendPdf(reply: FastifyReply, pdf: { bytes: Uint8Array; filename: string }) {
   return reply.type("application/pdf")

@@ -1,4 +1,6 @@
 import { COMPANY } from "@vendelia/shared";
+import type { VismaPayConfig } from "./integrations/payments/visma-pay";
+import type { VismaBoardingConfig } from "./integrations/payments/visma-boarding";
 
 /** Platform policy is server configuration until a settings table is introduced. */
 export interface PlatformConfig {
@@ -34,6 +36,8 @@ export interface OrderConfig {
   bypassAllowedEmails: string[];
   /** Public site origin used in QR codes and email links. */
   siteUrl: string;
+  /** Real payments through the Visma Pay channel; null when PAYMENT_PROVIDER is not "visma". */
+  visma: VismaPayConfig | null;
   mail: {
     from: string;
     replyTo: string;
@@ -56,11 +60,13 @@ export function orderConfig(env: NodeJS.ProcessEnv = process.env): OrderConfig {
   const port = Number(env.SMTP_PORT?.trim() || 587);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid SMTP_PORT");
   const host = env.SMTP_HOST?.trim();
+  const siteUrl = (env.PUBLIC_SITE_URL?.trim() || "https://www.vendelia.fi").replace(/\/+$/, "");
   return {
     paymentBypass: flag("PAYMENT_BYPASS"),
     bypassAllowedEmails: (env.PAYMENT_BYPASS_ALLOWED_EMAILS ?? "")
       .split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean),
-    siteUrl: (env.PUBLIC_SITE_URL?.trim() || "https://www.vendelia.fi").replace(/\/+$/, ""),
+    siteUrl,
+    visma: vismaConfig(env, siteUrl),
     mail: {
       from: env.MAIL_FROM?.trim() || `Vendelia <${COMPANY.customerEmail}>`,
       replyTo: env.MAIL_REPLY_TO?.trim() || COMPANY.customerEmail,
@@ -71,5 +77,56 @@ export function orderConfig(env: NodeJS.ProcessEnv = process.env): OrderConfig {
       } : null,
       outboxDir: env.NODE_ENV === "production" ? null : (env.MAIL_OUTBOX_DIR?.trim() || ".data/outbox"),
     },
+  };
+}
+
+/** PAYMENT_PROVIDER=visma turns on Visma Pay; its keys are then required. */
+export function vismaConfig(env: NodeJS.ProcessEnv, siteUrl: string): VismaPayConfig | null {
+  const provider = env.PAYMENT_PROVIDER?.trim().toLowerCase() || "none";
+  if (provider === "none") return null;
+  if (provider !== "visma") throw new Error("Invalid PAYMENT_PROVIDER");
+  const required = (key: string) => {
+    const value = env[key]?.trim();
+    if (!value) throw new Error(`Missing ${key}`);
+    return value;
+  };
+  const version = env.VISMA_PAY_VERSION?.trim() || "wm3.2";
+  if (version !== "wm3.2" && version !== "wp3.2") throw new Error("Invalid VISMA_PAY_VERSION");
+  const callbackBaseUrl = (env.VISMA_PAY_CALLBACK_URL?.trim() || siteUrl).replace(/\/+$/, "");
+  // The browser return works on any address; Visma Pay's server-side notify only reaches a public
+  // host on port 443/80, so locally the success page asks Visma Pay for the status instead.
+  return {
+    apiKey: required("VISMA_PAY_API_KEY"),
+    privateKey: required("VISMA_PAY_PRIVATE_KEY"),
+    version,
+    defaultCommissionLevel: required("VISMA_PAY_COMMISSION_LEVEL"),
+    callbackBaseUrl,
+    apiBaseUrl: (env.VISMA_PAY_API_URL?.trim() || "https://www.vismapay.com/pbwapi").replace(/\/+$/, ""),
+  };
+}
+
+/**
+ * Visma Pay Boarding API: on when VISMA_BOARDING_PRICE_PACKAGE and VISMA_BOARDING_CALLBACK_SECRET are set.
+ * Status callbacks need a public https address on port 443; elsewhere admins refresh the status instead.
+ */
+export function boardingConfig(env: NodeJS.ProcessEnv = process.env): VismaBoardingConfig | null {
+  const pricePackage = env.VISMA_BOARDING_PRICE_PACKAGE?.trim();
+  if (!pricePackage) return null;
+  if (!/^[a-zA-Z\d_-]+$/.test(pricePackage)) throw new Error("Invalid VISMA_BOARDING_PRICE_PACKAGE");
+  const callbackSecret = env.VISMA_BOARDING_CALLBACK_SECRET?.trim() ?? "";
+  if (!/^[a-zA-Z\d]{16,64}$/.test(callbackSecret)) throw new Error("VISMA_BOARDING_CALLBACK_SECRET must be 16-64 letters or digits");
+  const partnerCode = env.VISMA_BOARDING_PARTNER_CODE?.trim() || null;
+  if (partnerCode && !/^[a-zA-Z\d_-]+$/.test(partnerCode)) throw new Error("Invalid VISMA_BOARDING_PARTNER_CODE");
+  const channel = env.VISMA_BOARDING_CHANNEL_ID?.trim();
+  if (channel && !/^\d{1,9}$/.test(channel)) throw new Error("Invalid VISMA_BOARDING_CHANNEL_ID");
+  const site = (env.VISMA_PAY_CALLBACK_URL?.trim() || env.PUBLIC_SITE_URL?.trim() || "https://www.vendelia.fi").replace(/\/+$/, "");
+  const callback = `${site}/api/payments/visma/boarding`;
+  return {
+    pricePackage, partnerCode, callbackSecret,
+    channelId: channel ? Number(channel) : null,
+    channelName: env.VISMA_BOARDING_CHANNEL_NAME?.trim() || "Vendelia",
+    callbackUrl: /^https:\/\/[^/:]+\//.test(callback) && !/^https:\/\/(localhost|127\.)/.test(callback) ? callback : null,
+    apiBaseUrl: (env.VISMA_BOARDING_API_URL?.trim() || "https://boarding.vismapay.com/boardings").replace(/\/+$/, ""),
+    signupBaseUrl: "https://signup.vismapay.com",
   };
 }

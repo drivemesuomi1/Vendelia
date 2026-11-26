@@ -31,7 +31,7 @@ it('admin business API persists fields, confirms shared IDs, protects writes and
   // Live export uses a different constraint name from the fixture/default PostgreSQL name.
   await sql`ALTER TABLE public.merchants RENAME CONSTRAINT merchants_country_code_business_id_key TO merchants_business_unique`;
   const before = await sql`SELECT id, company_name, display_name, public_email FROM public.merchants ORDER BY id`;
-  for (const file of ['002_profiles.sql', '003_auth_sessions.sql', '004_merchant_contact_and_classification.sql', '004_merchant_contact_and_classification.sql', '005_merchant_members.sql', '006_merchant_account_provisioning.sql', '010_shared_business_ids.sql', '010_shared_business_ids.sql']) {
+  for (const file of ['002_profiles.sql', '003_auth_sessions.sql', '004_merchant_contact_and_classification.sql', '004_merchant_contact_and_classification.sql', '005_merchant_members.sql', '006_merchant_account_provisioning.sql', '010_shared_business_ids.sql', '010_shared_business_ids.sql', '001_orders_vouchers.sql', '012_visma_pay.sql', '012_visma_pay.sql']) {
     await sql.begin(async tx => { await tx.unsafe('SET LOCAL client_min_messages = warning;\n' + await fixture(`../sql/migrations/${file}`)); });
   }
   assert.deepEqual(await sql`SELECT id, company_name, display_name, public_email FROM public.merchants ORDER BY id`, before);

@@ -218,7 +218,10 @@
     "emailFailed": "Lahjakortin lähettäminen sähköpostiin ei onnistunut. Voit ladata sen tästä.",
     "downloadPdf": "Lataa lahjakortti (PDF)",
     "downloadFailed": "Lataus ei onnistunut. Yritä uudelleen.",
-    "thanksOrder": "Kiitos tilauksestasi!"
+    "thanksOrder": "Kiitos tilauksestasi!",
+    "confirmingPayment": "Vahvistetaan maksuasi…",
+    "confirmingHint": "Tämä kestää yleensä muutaman sekunnin. Lahjakortit lähetetään sähköpostiisi heti, kun maksu on vahvistettu (tilaus {number}).",
+    "tryAgain": "Yritä uudelleen"
   },
   "vouchers": {
     "signedInAs": "Kirjautuneena: {email}",
@@ -587,7 +590,21 @@
     "breakdownFor": "Näytetään: {name}",
     "allOptions": "Tilitys vaihtoehdoittain",
     "testVoucher": "Testiseteli, ei maksettu",
-    "redeemNoUndo": "Lunastusta ei voi perua. Tee se, kun annat palvelun."
+    "redeemNoUndo": "Lunastusta ei voi perua. Tee se, kun annat palvelun.",
+    "pay": {
+      "title": "Verkkomaksut eivät ole vielä käytössä.",
+      "st": {
+        "not_started": "Voit valmistella tarjouksesi jo nyt. Lähetämme sinulle Visma Payn kauppiashakemuksen allekirjoitettavaksi.",
+        "in_progress": "Täytä ja allekirjoita Visma Payn kauppiashakemuksesi. Kirjautumista ei tarvita.",
+        "awaiting_signature": "Visma Payn kauppiashakemuksesi odottaa kaikkien yrityksen nimenkirjoittajien allekirjoituksia.",
+        "signed": "Visma Pay käsittelee kauppiashakemustasi. Käsittely kestää yleensä noin kolme arkipäivää.",
+        "completed": "Visma Pay on hyväksynyt hakemuksesi. Maksut avautuvat heti, kun olemme yhdistäneet tilisi.",
+        "signature_cancelled": "Visma Payn kauppiashakemuksesi peruttiin tai sitä ei allekirjoitettu 30 päivän kuluessa. Ota yhteyttä, niin lähetämme uuden.",
+        "rejected": "Visma Pay ei hyväksynyt kauppiashakemusta. Ota meihin yhteyttä, niin kerromme, miten edetään.",
+        "signing_error": "Visma Pay -hakemuksesi allekirjoituksessa tapahtui virhe. Avaa lomake ja yritä uudelleen tai ota meihin yhteyttä."
+      },
+      "openForm": "Avaa Visma Payn hakemuslomake"
+    }
   },
   "admin": {
     "refundScreen": {
@@ -1117,6 +1134,41 @@
       "note": "Tallennetaan heti. Diilin tila pysyy ennallaan.",
       "liveNote": "Tämä diili on myynnissä. Muutoksesi tulevat myyntiin heti ilman uutta tarkistusta.",
       "keepNote": "Diilin tarkistustila pysyy ennallaan. Yritys näkee muutoksesi portaalissaan."
+    },
+    "pay": {
+      "title": "Visma Pay",
+      "hint": "Yrityksen oma Visma Pay -kauppiashakemus. Asiakkaat voivat maksaa sen tarjouksia, kun hakemus on hyväksytty ja alikauppiastunnus on täytetty.",
+      "ready": "Maksut päällä",
+      "notReady": "Maksut pois",
+      "status": "Hakemuksen tila",
+      "subMerchantId": "Alikauppiastunnus",
+      "subMerchantHint": "Visma Payn kauppiaspalvelusta: Asetukset → Maksukanavan kauppiaat.",
+      "commissionLevel": "Provisiotaso (cp)",
+      "commissionHint": "Jätä tyhjäksi, niin käytetään oletustasoa. Visma Pay luo uusia tasoja pyynnöstä.",
+      "applicationId": "Hakemuksen tunnus",
+      "updated": "Tila muuttui {date}",
+      "inactive": "Yritys ei ole aktiivinen, joten asiakkaat eivät voi maksaa sen tarjouksia.",
+      "st": {
+        "not_started": "Ei aloitettu",
+        "in_progress": "Kesken",
+        "awaiting_signature": "Odottaa allekirjoitusta",
+        "signed": "Allekirjoitettu – Visma Pay käsittelee",
+        "completed": "Valmis – hyväksytty",
+        "signature_cancelled": "Allekirjoitus peruttu",
+        "rejected": "Hylätty",
+        "signing_error": "Allekirjoitusvirhe"
+      },
+      "boardingHint": "Aloita hakemus tästä: Visma Pay hakee yrityksen rekisteritiedot, me esitäytämme loput, ja yritys täyttää ja allekirjoittaa lomakkeen Visma Payn sivulla. Tila päivittyy automaattisesti.",
+      "formLink": "Yrityksen hakemuslomake:",
+      "copy": "Kopioi linkki",
+      "copied": "Linkki kopioitu",
+      "start": "Aloita Visma Pay -hakemus",
+      "started": "Hakemus aloitettu. Lähetä lomakkeen linkki yritykselle.",
+      "refresh": "Päivitä tila",
+      "refreshed": "Tila päivitetty Visma Paysta",
+      "remind": "Lähetä allekirjoitusviesti uudelleen",
+      "reminded": "Allekirjoitusviesti lähetetty uudelleen",
+      "manual": "Aseta tila käsin (Partner Portal)"
     }
   },
   "errors": {
@@ -1203,7 +1255,17 @@
     "codeInvalid": "Koodi ei ole oikein. Tarkista se ja yritä uudelleen.",
     "codeExpired": "Koodi on vanhentunut. Lähetä uusi koodi.",
     "mailUnavailable": "Sähköpostia ei voitu lähettää juuri nyt. Yritä hetken kuluttua uudelleen.",
-    "emailNotConfirmed": "Tilin luominen on kesken. Luo tili uudelleen, niin saat uuden vahvistuskoodin."
+    "emailNotConfirmed": "Tilin luominen on kesken. Luo tili uudelleen, niin saat uuden vahvistuskoodin.",
+    "paymentFailed": "Maksu peruttiin tai se ei onnistunut, eikä sinulta veloitettu mitään. Ostoskorisi on tallessa, joten voit yrittää uudelleen.",
+    "merchantPaymentsPending": "Yksi ostoskorisi yrityksistä ei voi vielä ottaa vastaan verkkomaksuja. Poista sen tarjoukset ostoskorista tai yritä myöhemmin uudelleen.",
+    "oneBusinessPerOrder": "Osta tarjoukset yhdeltä yritykseltä kerrallaan.",
+    "refundProviderFailed": "Visma Pay ei hyväksynyt hyvitystä, joten lahjakortti on yhä voimassa. Yritä uudelleen tai tarkista maksu Visma Payn kauppiaspalvelusta.",
+    "invalidNumber": "Syötä vain numeroita.",
+    "boardingUnavailable": "Visma Payn Boarding API:a ei ole otettu käyttöön tällä palvelimella. Aseta tila käsin.",
+    "boardingExists": "Yrityksellä on jo avoin Visma Pay -hakemus.",
+    "boardingFailed": "Visma Pay ei hyväksynyt pyyntöä. Tarkista yrityksen tiedot ja yritä uudelleen; syy löytyy palvelimen lokista.",
+    "boardingMissing": "Yrityksellä ei ole vielä Visma Pay -hakemusta.",
+    "boardingWrongState": "Visma Pay voi lähettää allekirjoitusviestin uudelleen vain, kun hakemus odottaa allekirjoituksia."
   },
   "voucherCheck": {
     "title": "Lahjakortin tarkistus",

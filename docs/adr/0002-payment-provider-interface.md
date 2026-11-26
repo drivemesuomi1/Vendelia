@@ -18,3 +18,11 @@ provider handles funds; the interface lets us choose Stripe or a Finnish provide
 ## Guarantees already in place
 - `markPaid` is idempotent and row-locks the order, so duplicate webhooks cannot double-issue vouchers.
 - Refunds call the provider inside the DB transaction; if the provider fails, the voucher stays active.
+
+## Update 2026-11-26: Visma Pay chosen
+Real payments use the **Visma Pay payment channel** (wm3.2) instead of Stripe; see `docs/visma-pay.md`.
+The client lives in `backend/src/integrations/payments/visma-pay.ts` and is switched on with `PAYMENT_PROVIDER=visma`.
+Each business is a Visma Pay sub-merchant with its own agreement, so Visma Pay settles businesses directly
+(T+2 at the fastest) and keeps Vendelia's commission per product. There is no delayed payout and no funds are held for us.
+Vouchers are issued when the payment is confirmed (`OrderService.markPaid`, idempotent and row-locked). Refunds are
+sent to Visma Pay per product inside the DB transaction, and the voucher stays active if Visma Pay refuses.

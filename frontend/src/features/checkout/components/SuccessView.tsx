@@ -19,16 +19,27 @@ export function SuccessView({ orderId }: { orderId: string }) {
   const [failed, setFailed] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
-  const { clear: clearCart } = useCart();
+  const cart = useCart();
 
+  // A Visma Pay order can still be confirming when the customer lands here: ask again for up to two minutes.
   useEffect(() => {
-    fetchOrder(orderId).then(setOrder).catch(() => setFailed(true));
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const started = Date.now();
+    const load = () => fetchOrder(orderId).then((next) => {
+      if (stopped) return;
+      setOrder(next);
+      if (next.status === "pending" && Date.now() - started < 120_000) timer = setTimeout(load, 3000);
+    }).catch(() => { if (!stopped) setFailed(true); });
+    load();
+    return () => { stopped = true; clearTimeout(timer); };
   }, [orderId]);
 
   // A confirmed order (also after returning from an external payment page) always leaves the cart empty.
-  useEffect(() => {
-    if (order && (order.status === "paid" || order.status === "test_unpaid")) clearCart();
-  }, [order, clearCart]);
+  const paid = order?.status === "paid" || order?.status === "test_unpaid";
+  // Only while it still has items: clear() changes with the items, so an empty cart must not be cleared again.
+  const { ready: cartReady, clear: clearCart, count: cartCount } = cart;
+  useEffect(() => { if (paid && cartReady && cartCount > 0) clearCart(); }, [paid, cartReady, cartCount, clearCart]);
 
   if (failed) {
     return (
@@ -39,6 +50,25 @@ export function SuccessView({ orderId }: { orderId: string }) {
     );
   }
   if (!order) return <main className="wrap empty"><div className="spin" aria-hidden="true" /></main>;
+  if (order.status === "pending" || order.status === "failed") {
+    return (
+      <main className="wrap" style={{ paddingTop: "var(--s4)", maxWidth: 900, textAlign: "center" }}>
+        <CheckoutSteps current={order.status === "pending" ? 3 : 2} />
+        {order.status === "pending" ? (
+          <div className="stack" style={{ alignItems: "center" }}>
+            <div className="spin" aria-hidden="true" />
+            <h1 style={{ fontSize: "clamp(22px,3.5vw,28px)" }} role="status">{t("checkout.confirmingPayment")}</h1>
+            <p className="muted">{t("checkout.confirmingHint", { number: order.number })}</p>
+          </div>
+        ) : (
+          <div className="stack" style={{ alignItems: "center" }}>
+            <Notice tone="warn" icon="info">{t("errors.paymentFailed")}</Notice>
+            <Link className="btn btn-primary" href={`/${locale}/checkout`}>{t("checkout.tryAgain")}</Link>
+          </div>
+        )}
+      </main>
+    );
+  }
 
   const n = order.vouchers.length;
   const cancelUntil = order.vouchers[0]?.cancellableUntil;
