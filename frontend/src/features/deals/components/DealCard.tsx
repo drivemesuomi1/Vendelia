@@ -38,15 +38,15 @@ export function DealCard({ deal }: { deal: DealSummaryDTO }) {
         <h3><Link href={href}>{loc(deal.title, locale)}</Link></h3>
         <p className="restrict">{loc(deal.restrictions, locale)}</p>
         <div className="price-stack">
+          <div className="price-now">
+            <span className="price">{formatMoney(deal.fromPriceCents, locale)}</span>
+          </div>
           {off !== null && (
             <div className="price-was">
               <span className="ref"><span className="sr-only">{t("deal.referencePrice")} </span>{formatMoney(deal.referencePriceCents!, locale)}</span>
               <span className="off-tag">−{off} %</span>
             </div>
           )}
-          <div className="price-now">
-            <span className="price">{formatMoney(deal.fromPriceCents, locale)}</span>
-          </div>
         </div>
         <p className="hint">{t("deal.cardHint", { months: meta.voucherValidityMonths })}</p>
         {multi ? (

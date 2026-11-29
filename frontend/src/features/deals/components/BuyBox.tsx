@@ -91,15 +91,15 @@ export function BuyBox({ deal, expiry, preview = false }: { deal: DealDetailDTO;
         )}
         {tiles && <p className="picked">{loc(option.label, locale)}</p>}
         <div className="price-stack">
+          <div className="price-now">
+            <span className="price" style={{ fontSize: 32 }} aria-live="polite">{formatMoney(total, locale)}</span>
+          </div>
           {off !== null && (
             <div className="price-was">
               <span className="ref" style={{ fontSize: 16 }}><span className="sr-only">{t("deal.referencePrice")} </span>{formatMoney(ref! * qty, locale)}</span>
               <span className="off-tag">−{off} %</span>
             </div>
           )}
-          <div className="price-now">
-            <span className="price" style={{ fontSize: 32 }} aria-live="polite">{formatMoney(total, locale)}</span>
-          </div>
         </div>
         <p className="muted small">{t("deal.finalPrice", { vat: formatPct(deal.vatBps, locale) })}</p>
         <div className="row between">
