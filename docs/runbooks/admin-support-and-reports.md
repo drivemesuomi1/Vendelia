@@ -10,6 +10,10 @@ The Admin **Support and reports** page shows database-backed operational informa
 
 CSV files use UTF-8 and include customer email addresses. Treat downloads as confidential, store them only in approved locations, and delete local copies when they are no longer needed.
 
+## Date filters
+
+Reports can be filtered to all time, this month, last month, or a custom inclusive date range. Month boundaries and event dates use the Europe/Helsinki calendar. Each report uses its own event date: order creation for voucher email status, refund time for refunds, and request time for open refund requests. The selected range updates report counts and the email-status table, and is applied to both CSV and PDF downloads. Generated file names include the selected range; PDFs also print it in the report header. A custom range with a start date later than its end date cannot be downloaded.
+
 ## Not available yet
 
 The page does not execute expiry jobs, send expiry reminders, run payouts, or create DAC7 reports. Those controls are not connected to backend job endpoints. Admin actions are also not written to a persistent audit-log table, so the page clearly reports that an audit trail is unavailable rather than showing sample activity.

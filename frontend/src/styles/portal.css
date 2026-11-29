@@ -620,6 +620,13 @@
 .support-section-head p,.support-card-head p,.support-status-card p{margin-top:4px;color:var(--navy-70);font-size:13px;line-height:1.55}
 .support-section-icon,.support-report-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;background:var(--info-bg);color:var(--indigo)}
 .support-section-icon .icon,.support-report-icon .icon{width:19px;height:19px}
+.support-date-filter{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:-2px 0 18px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#FAFAF8}
+.support-date-filter label{display:grid;gap:5px;color:var(--navy-70);font-size:12px;font-weight:600}
+.support-date-filter select,.support-date-filter input{min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--navy);font:inherit;font-size:13px}
+.support-date-period select{min-width:160px}
+.support-date-filter input{min-width:150px}
+.support-date-error{align-self:center;color:var(--bad);font-size:12px}
+.support-filter-summary{margin-top:4px;color:var(--navy-50);font-size:12px}
 .support-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .support-report{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:18px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(180deg,#fff 0%,#FCFCFB 100%)}
 .support-report-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:14px}
