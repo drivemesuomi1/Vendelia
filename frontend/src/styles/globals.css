@@ -139,7 +139,15 @@ body.scrolled header.site{background:rgba(255,255,255,.94);box-shadow:0 10px 30p
 .price-row{display:flex;align-items:baseline;gap:8px;margin-top:auto;padding-top:var(--s1);flex-wrap:wrap}
 .price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .from{font-size:14px;font-weight:500;color:var(--navy-70)}
-.ref{font-size:14px;color:var(--navy-70);text-decoration:line-through}
+/* Previous price with a horizontal cut line; the saving sits beside it as a quiet tag. */
+.ref{display:inline-block;font-size:15px;font-weight:500;color:var(--navy-70);white-space:nowrap;text-decoration:line-through;text-decoration-thickness:1.5px}
+.off-tag{display:inline-flex;align-items:center;min-height:22px;padding:1px 8px;border-radius:6px;background:var(--teal-50);color:var(--teal);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price-stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:auto;padding-top:var(--s1)}
+.price-was{display:flex;align-items:center;gap:10px;min-height:24px}
+.price-now{display:flex;align-items:baseline;gap:6px;white-space:nowrap;line-height:1.1}
+.price-now .price{font-size:26px}
+.buybox .price-stack,aside .price-stack{margin-top:0}
+aside .price-now .price{font-size:32px}
 .restrict{font-size:13px;color:var(--navy-70)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:#fff;color:var(--navy)}
 .chip.teal{background:var(--teal-50);color:var(--teal)}
