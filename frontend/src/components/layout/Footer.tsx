@@ -16,7 +16,7 @@ export function Footer() {
       <div className="wrap">
         <div className="foot">
           <div>
-            <Logo href={l("")} label={t("nav.homeLabel")} />
+            <Logo href={l("")} label={t("nav.homeLabel")} wordmark />
             <p className="muted small" style={{ marginTop: 12, maxWidth: 260 }}>{t("footer.tagline", { cities: meta.cities.map((city) => loc(city.name, locale)).join(", ") })}</p>
             <div className="paylogos" aria-label={t("footer.paymentMethods")}>
               <span>{t("checkout.bank")}</span><span>MobilePay</span><span>Visa</span><span>Mastercard</span>
