@@ -42,9 +42,9 @@ reconciliation. The provider's refund ID is stored in `vouchers.provider_refund_
 
 ## APIs and files
 
-- `GET /api/admin/refunds`: latest 100 saved refunded vouchers with purchase,
-  customer, business, value and refund timestamps. `hasMore` indicates additional
-  records; search and summary cover only the returned rows, not lifetime totals.
+- `GET /api/admin/refunds`: all saved refunded vouchers with purchase, customer,
+  business, value and refund timestamps. The admin UI paginates this history and
+  searches across all returned records.
 - `POST /api/admin/refunds`: `{ code }` -> `{ voucher: AdminVoucherDTO }`.
 - `GET /api/admin/vouchers/:code`: review a purchase before confirming.
 - All endpoints use the existing active-admin server guard. Mutation requests
@@ -66,8 +66,8 @@ Vouchers. No fake refund history appears when requests fail.
 
 Open customer requests are also counted on the Admin Overview dashboard, in
 both its KPI grid and “Needs attention” list. Selecting the attention item opens
-Admin -> Refunds. The count includes all actionable pending requests, even when
-the Refunds page lists only its oldest 100. The existing `011_refund_requests.sql`
+Admin -> Refunds. The count includes all actionable pending requests, which are
+all available in the Refunds page's paginated request list. The existing `011_refund_requests.sql`
 migration is required; no additional database migration was added for the dashboard.
 
 ## Database and rollout

@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { formatDate, loc } from "@/lib/format";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Notice } from "@/components/ui/Notice";
+import { PaginationControls } from "./PaginationControls";
 
 type Props = {
   orders: AdminOrderDTO[];
@@ -138,14 +139,15 @@ async function downloadPdf(filename: string, title: string, headers: string[], r
 
 export function SupportTools({ orders, refunds, requests, failed }: Props) {
   const { t, locale } = useI18n();
-  const [showAllOrders, setShowAllOrders] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const s = (key: string, vars?: Record<string, string | number>) => t(`admin.supportTools.${key}`, vars);
   const emailRows = orders.map((o) => [o.number, o.createdAt, o.email, o.status, o.emailStatus, o.emailSentAt, o.totalCents, o.paymentMethod]);
   const refundRows = refunds.map((v) => [v.code, v.refundedAt, v.order.number, v.order.status, v.order.email, v.merchant.name, loc(v.title, locale), v.priceCents, v.test ? "yes" : "no", v.order.paymentMethod]);
   const requestRows = requests.map((r) => [r.code, r.requestedAt, r.orderNumber, r.name, r.email, loc(r.title, locale), r.priceCents, r.reason]);
   const statusLabel = (status: AdminOrderDTO["emailStatus"]) =>
     status === "sent" ? s("sentStatus") : status === "failed" ? s("failed") : s("pending");
-  const visibleOrders = showAllOrders ? orders : orders.slice(0, 10);
+  const visibleOrders = orders.slice((page - 1) * pageSize, page * pageSize);
 
   return (
     <div className="support-page">
@@ -188,7 +190,6 @@ export function SupportTools({ orders, refunds, requests, failed }: Props) {
       <section className="card support-email-card">
         <div className="support-card-head">
           <div><div className="support-title-line"><h2>{s("emailTitle")}</h2><span className="support-total">{orders.length}</span></div><p>{s("emailHint")}</p></div>
-          {orders.length > 10 && <button className="btn btn-ghost btn-sm" type="button" onClick={() => setShowAllOrders((v) => !v)}>{showAllOrders ? s("showRecent") : s("showAll", { n: orders.length })}</button>}
         </div>
         <div className="support-table-scroll"><table className="tbl-compact support-table"><thead><tr>
           <th>{s("order")}</th><th>{s("recipient")}</th><th>{s("status")}</th><th>{s("created")}</th><th>{s("sent")}</th>
@@ -200,7 +201,7 @@ export function SupportTools({ orders, refunds, requests, failed }: Props) {
           </tr>)}
           {!orders.length && !failed.orders && <tr><td colSpan={5}>{s("noOrders")}</td></tr>}
         </tbody></table></div>
-        {orders.length > 10 && <p className="support-table-foot">{s("showingOrders", { n: visibleOrders.length, total: orders.length })}</p>}
+        {orders.length > 0 && <PaginationControls page={page} pageSize={pageSize} total={orders.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
       </section>
 
       <div className="support-secondary-grid">

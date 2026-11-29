@@ -15,8 +15,8 @@ No new environment variables are required.
 - Business page: `/{locale}/business/redeem`. Enter code, check validity, then
   explicitly confirm marking it used. Test/unpaid vouchers are visibly labelled.
 - Admin page: `/{locale}/admin/vouchers`. Search any voucher code, inspect its
-  order/buyer/business and lifecycle timestamps, or browse the latest 25 issued
-  and latest 25 used vouchers. `?code=VND-...` links to a voucher. Refresh the
+  order/buyer/business and lifecycle timestamps, or browse all issued, redeemed,
+  and refunded vouchers with numbered pages and a selectable page size. `?code=VND-...` links to a voucher. Refresh the
   page to retrieve newly issued/redeemed rows; the list is not a live subscription.
   Active, unexpired vouchers offer “Redeem as admin” and a confirmation step.
   Success refreshes the lists and shows attribution in voucher history.

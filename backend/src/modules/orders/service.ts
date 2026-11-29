@@ -444,7 +444,7 @@ export class OrderService {
       JOIN public.vouchers v ON v.id = r.voucher_id JOIN public.order_items oi ON oi.id = v.order_item_id
       JOIN public.orders o ON o.id = v.order_id
       WHERE r.status = 'pending' AND v.status IN ('active', 'expired') AND v.redeemed_at IS NULL AND v.refunded_at IS NULL
-      ORDER BY r.created_at LIMIT 100`,
+      ORDER BY r.created_at`,
     ]);
     return { total: countRows[0]?.total ?? 0, requests: rows.map((r) => ({ code: r.code, reason: r.reason, requestedAt: iso(r.created_at), title: r.title,
       optionLabel: r.option_label, priceCents: r.price_cents, orderNumber: r.number, email: r.email,
@@ -617,8 +617,8 @@ export class OrderService {
 
   async adminRefunds() {
     const rows = await this.adminVouchersWhere(this.sql`v.status = 'refunded' AND v.refunded_at IS NOT NULL`,
-      this.sql`v.refunded_at DESC, v.id DESC`, 101);
-    return { refunds: rows.slice(0, 100), hasMore: rows.length > 100 };
+      this.sql`v.refunded_at DESC, v.id DESC`);
+    return { refunds: rows, hasMore: false };
   }
 
   /** Full detail of one voucher for admins (support questions, disputes). */
@@ -630,7 +630,7 @@ export class OrderService {
   }
 
   /** The latest orders across all businesses, newest first, with their lines. */
-  async adminOrders(limit = 500): Promise<AdminOrderDTO[]> {
+  async adminOrders(): Promise<AdminOrderDTO[]> {
     const rows = await this.sql<{
       id: string; number: string; status: string; email: string; payment_method: string; total_cents: number;
       created_at: string; paid_at: string | null; email_status: 'pending' | 'sent' | 'failed'; email_sent_at: string | null;
@@ -645,7 +645,7 @@ export class OrderService {
           'merchant_name', oi.merchant_name) ORDER BY oi.line_no)
           FROM public.order_items oi WHERE oi.order_id = o.id), '[]'::jsonb) AS items
       FROM public.orders o
-      ORDER BY o.created_at DESC LIMIT ${limit}`;
+      ORDER BY o.created_at DESC, o.id`;
     return rows.map((r) => ({
       id: r.id, number: r.number,
       status: r.status === 'test_unpaid' ? 'test'
@@ -730,16 +730,16 @@ export class OrderService {
   }
 
   /** The latest vouchers bought, redeemed or refunded, across all businesses. */
-  adminVouchers(view: 'bought' | 'used' | 'refunded', limit = 25): Promise<AdminVoucherDTO[]> {
-    if (view === 'used') return this.adminVouchersWhere(this.sql`v.redeemed_at IS NOT NULL`, this.sql`v.redeemed_at DESC`, limit);
+  adminVouchers(view: 'bought' | 'used' | 'refunded'): Promise<AdminVoucherDTO[]> {
+    if (view === 'used') return this.adminVouchersWhere(this.sql`v.redeemed_at IS NOT NULL`, this.sql`v.redeemed_at DESC, v.id`);
     // Same rule as the refunds list: only vouchers whose status is refunded.
     if (view === 'refunded') {
-      return this.adminVouchersWhere(this.sql`v.status = 'refunded' AND v.refunded_at IS NOT NULL`, this.sql`v.refunded_at DESC, v.id DESC`, limit);
+      return this.adminVouchersWhere(this.sql`v.status = 'refunded' AND v.refunded_at IS NOT NULL`, this.sql`v.refunded_at DESC, v.id DESC`);
     }
-    return this.adminVouchersWhere(this.sql`true`, this.sql`v.issued_at DESC`, limit);
+    return this.adminVouchersWhere(this.sql`true`, this.sql`v.issued_at DESC, v.id`);
   }
 
-  private async adminVouchersWhere(where: ReturnType<Sql>, order: ReturnType<Sql>, limit: number): Promise<AdminVoucherDTO[]> {
+  private async adminVouchersWhere(where: ReturnType<Sql>, order: ReturnType<Sql>, limit?: number): Promise<AdminVoucherDTO[]> {
     const rows = await this.sql<{
       code: string; status: VoucherStatus; is_test: boolean; price_cents: number; vat_bps: number;
       title: LocalizedText; option_label: LocalizedText | null; recipient_name: string | null;
@@ -762,7 +762,7 @@ export class OrderService {
       JOIN public.merchants m ON m.id = v.merchant_id
       JOIN public.deals d ON d.id = v.deal_id
       LEFT JOIN public.profiles actor ON actor.user_id = v.redeemed_by
-      WHERE ${where} ORDER BY ${order} LIMIT ${limit}`;
+      WHERE ${where} ORDER BY ${order} ${limit ? this.sql`LIMIT ${limit}` : this.sql``}`;
     return rows.map((r) => ({
       code: r.code,
       // An active voucher past its date is shown as expired, as the lookup does.

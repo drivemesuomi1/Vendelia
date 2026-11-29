@@ -13,6 +13,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { formatDate, loc } from "@/lib/format";
 import { useAppData } from "@/lib/meta-context";
 import { generatePassword } from "@/features/portal-demo/password";
+import { PaginationControls } from "./PaginationControls";
 /** Admin business records come from Supabase; optionally provisions a linked business login through Supabase Auth. */
 const EMPTY = { name: "", companyName: "", businessId: "", contactName: "", publicEmail: "", phone: "", cityId: "", categoryId: "", status: "active" as MerchantStatus };
 type FormKey = keyof typeof EMPTY;
@@ -35,11 +36,14 @@ export function ManageBusinesses({ businesses }: { businesses: AdminMerchantDTO[
   const [failure, setFailure] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"" | MerchantStatus>("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const shown = businesses.filter(m => {
     const n = q.trim().toLowerCase();
     return (!filter || m.status === filter) && (!n || [m.name, m.companyName, m.businessId, m.publicEmail ?? ""]
       .some(v => v.toLowerCase().includes(n)));
   });
+  const pageRows = shown.slice((page - 1) * pageSize, page * pageSize);
   const count = (status: MerchantStatus) => businesses.filter(m => m.status === status).length;
   const set = (key: FormKey, value: string) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -90,6 +94,7 @@ export function ManageBusinesses({ businesses }: { businesses: AdminMerchantDTO[
     setChanging(merchant.id); setFailure(null);
     try {
       await setMerchantStatus(merchant.id, merchant.status === "active" ? "suspended" : "active");
+      setPage(1);
       router.refresh();
     } catch (error) { setFailure(t(`errors.${error instanceof ApiError ? error.code : "network"}`)); }
     finally { setChanging(null); }
@@ -143,13 +148,13 @@ export function ManageBusinesses({ businesses }: { businesses: AdminMerchantDTO[
           <label className="search-box">
             <Icon name="search" />
             <span className="sr-only">{t("admin.mb.search")}</span>
-            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("admin.mb.search")} />
+            <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t("admin.mb.search")} />
           </label>
           <div className="row" style={{ gap: 12 }}>
             <div className="seg" role="group" aria-label={t("admin.mb.statusFilter")}>
-              <button type="button" aria-pressed={filter === ""} onClick={() => setFilter("")}>{t("admin.tab.all")}</button>
+              <button type="button" aria-pressed={filter === ""} onClick={() => { setFilter(""); setPage(1); }}>{t("admin.tab.all")}</button>
               {(["active", "pending", "suspended"] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>{t(`admin.${s}`)} <small>{count(s)}</small></button>
+                <button key={s} type="button" aria-pressed={filter === s} onClick={() => { setFilter(s); setPage(1); }}>{t(`admin.${s}`)} <small>{count(s)}</small></button>
               ))}
             </div>
             <button className="btn btn-primary btn-sm" onClick={openForm}><Icon name="plus" />{t("admin.mb.add")}</button>
@@ -178,7 +183,7 @@ export function ManageBusinesses({ businesses }: { businesses: AdminMerchantDTO[
                 </tr>
               </thead>
               <tbody>
-                {shown.map((m) => (
+                {pageRows.map((m) => (
                   <tr key={m.id}>
                     <td>
                       <Link className="row-link" href={`/${locale}/admin/businesses/${m.id}`}><b>{m.name}</b></Link>
@@ -210,6 +215,7 @@ export function ManageBusinesses({ businesses }: { businesses: AdminMerchantDTO[
             {shown.length === 0 && <p className="muted empty-row">{t("admin.mb.none")}</p>}
           </div>
         )}
+        {shown.length > 0 && <PaginationControls page={page} pageSize={pageSize} total={shown.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
       </section>
 
       <Dialog open={open} onClose={closeForm} className="drawer" labelledBy="mb-title">

@@ -68,19 +68,22 @@ and server-secret setup; see [provisioning](../merchant-account-provisioning.md)
 See [admin business setup](../admin-businesses.md). Other admin routes below remain
 planned unless otherwise documented.
 
+Admin list pagination and current complete-history response behavior are documented
+in [admin list pagination](../admin-list-pagination.md).
+
 | Method | Endpoint | Behavior |
 |---|---|---|
 | GET | `/api/admin/deals?status` | Review queue |
-| GET | `/api/admin/vouchers?view=bought\|used` | Admin-only latest 25 issued or redeemed vouchers from the database |
+| GET | `/api/admin/vouchers?view=bought\|used\|refunded` | Admin-only complete matching voucher history from the database |
 | GET | `/api/admin/vouchers/:code` | Admin-only voucher, buyer, order and business details |
-| GET | `/api/admin/orders` | Latest 500 orders, including the recorded voucher-email status and sent timestamp |
+| GET | `/api/admin/orders` | Complete order list, including recorded voucher-email status and sent timestamp |
 | POST | `/api/admin/vouchers/redeem` | Implemented after migration 009: `{ code }` atomically redeems an active, unexpired voucher, recording the verified admin UUID/role; returns `{ voucher }` |
 | POST | `/api/admin/deals/:id/review` | `{ decision: approve|reject, note? }` |
 | GET/POST | `/api/admin/merchants` | List / create business records, with optional new login provisioning. After migration 010, duplicate Business IDs return 409 `business_id_confirmation_required` with matching `businesses`; resend with `allowDuplicateBusinessId: true` to explicitly proceed. |
 | GET | `/api/admin/merchants/:id` | Business details |
 | POST | `/api/admin/merchants/:id/status` | Activate / suspend / mark pending |
 | GET/PUT | `/api/admin/settings/commission` | `{ rateBps }` |
-| GET/POST | `/api/admin/refunds` | Implemented: latest 100 saved refund details / `{ code }` refunds paid, non-test Visma orders through Visma Pay before marking the voucher refunded; test/unpaid and non-Visma orders only change voucher status |
-| GET | `/api/admin/refund-requests` | Implemented: `{ total, requests }` for customer refund requests awaiting admin review; used by Refunds and the Overview dashboard |
+| GET/POST | `/api/admin/refunds` | Implemented: complete refund history / `{ code }` refunds paid, non-test Visma orders through Visma Pay before marking the voucher refunded; test/unpaid and non-Visma orders only change voucher status |
+| GET | `/api/admin/refund-requests` | Implemented: `{ total, requests }` for all customer refund requests awaiting admin review; used by Refunds and the Overview dashboard |
 | GET | `/api/admin/audit` · `/api/admin/emails` | Not implemented; the admin Support page does not claim to show a persistent audit log or complete email outbox |
 | POST | `/api/admin/jobs/:name/run` | Not implemented; expiry reminders, payout execution and DAC7 generation are not triggered from the Support page |

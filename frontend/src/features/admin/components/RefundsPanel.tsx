@@ -12,6 +12,7 @@ import { api, ApiError } from '@/lib/api-client';
 import { formatMoney, itemTitle } from '@/lib/format';
 import { dateTime } from '../format';
 import { supportRefund } from '../api';
+import { PaginationControls } from './PaginationControls';
 
 /** Real database refunds only. Review the purchase before the atomic state change. */
 export function RefundsPanel() {
@@ -30,6 +31,9 @@ export function RefundsPanel() {
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'manage' | 'history'>('manage');
+  const [requestPage, setRequestPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   useEffect(() => {
     let active = true;
     setLoading(true); setListError(null);
@@ -61,7 +65,7 @@ export function RefundsPanel() {
     setBusy(true); setError(null);
     try {
       const result = await supportRefund(voucher.code);
-      setVoucher(result.voucher); setDone(true); setVersion(v => v + 1);
+      setVoucher(result.voucher); setDone(true); setRequestPage(1); setHistoryPage(1); setVersion(v => v + 1);
     } catch (e) {
       setError(e instanceof ApiError ? e.code : 'network');
       // Another admin or business may have changed it after lookup. Require another lookup.
@@ -71,6 +75,10 @@ export function RefundsPanel() {
   const rows = data?.refunds ?? [];
   const query = search.trim().toLocaleLowerCase(locale);
   const filtered = rows.filter(v => `${v.code} ${v.order.number} ${v.order.email} ${v.merchant.name} ${itemTitle(v.title, null, v.optionLabel, locale)}`.toLocaleLowerCase(locale).includes(query));
+  const safeRequestPage = Math.min(requestPage, Math.max(1, Math.ceil(requests.length / pageSize)));
+  const safeHistoryPage = Math.min(historyPage, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const requestPageRows = requests.slice((safeRequestPage - 1) * pageSize, safeRequestPage * pageSize);
+  const historyPageRows = filtered.slice((safeHistoryPage - 1) * pageSize, safeHistoryPage * pageSize);
   const total = rows.reduce((sum, v) => sum + v.priceCents, 0);
   const unused = voucher && ['active', 'expired'].includes(voucher.status) && !voucher.redeemedAt && !voucher.refundedAt;
   return (
@@ -83,7 +91,7 @@ export function RefundsPanel() {
       {activeTab === 'manage' ? <div className="refund-tab-panel">
       <section className="panel" aria-label={tr('requestsTitle')}>
         <div className="panel-h"><div><h2>{tr('requestsTitle')} {requests.length > 0 && <span className="chip warn">{requests.length}</span>}</h2><p className="muted small">{tr('requestsHint')}</p></div></div>
-        {!requests.length ? <p className="payout-loading">{tr('requestsEmpty')}</p> : <div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{tr('requestedAt')}</th><th><span className="sr-only">{tr('requestsReview')}</span></th></tr></thead><tbody>{requests.map(r => <tr key={r.code}><td><span className="mono">{r.code}</span><span className="payout-deal">{r.orderNumber}</span></td><td>{itemTitle(r.title, null, r.optionLabel, locale)}{r.reason && <span className="payout-deal">{tr('reasonLabel')}: {r.reason}</span>}</td><td><span>{r.name}</span><span className="payout-deal">{r.email}</span></td><td className="num">{formatMoney(r.priceCents, locale)}</td><td className="small">{dateTime(r.requestedAt, locale)}</td><td><button className="btn btn-secondary btn-sm" type="button" onClick={() => review(r.code)}>{tr('requestsReview')}</button></td></tr>)}</tbody></table></div>}
+        {!requests.length ? <p className="payout-loading">{tr('requestsEmpty')}</p> : <><div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{tr('requestedAt')}</th><th><span className="sr-only">{tr('requestsReview')}</span></th></tr></thead><tbody>{requestPageRows.map(r => <tr key={r.code}><td><span className="mono">{r.code}</span><span className="payout-deal">{r.orderNumber}</span></td><td>{itemTitle(r.title, null, r.optionLabel, locale)}{r.reason && <span className="payout-deal">{tr('reasonLabel')}: {r.reason}</span>}</td><td><span>{r.name}</span><span className="payout-deal">{r.email}</span></td><td className="num">{formatMoney(r.priceCents, locale)}</td><td className="small">{dateTime(r.requestedAt, locale)}</td><td><button className="btn btn-secondary btn-sm" type="button" onClick={() => review(r.code)}>{tr('requestsReview')}</button></td></tr>)}</tbody></table></div><PaginationControls page={safeRequestPage} pageSize={pageSize} total={requests.length} onPageChange={setRequestPage} onPageSizeChange={(size) => { setPageSize(size); setRequestPage(1); setHistoryPage(1); }} /></>}
       </section>
       <section className="refund-workspace">
         <div className="panel refund-entry">
@@ -116,11 +124,11 @@ export function RefundsPanel() {
         <div className="panel"><span className="muted small">{tr('latest')}</span><strong className="small">{rows[0]?.refundedAt && !listError ? dateTime(rows[0].refundedAt, locale) : '—'}</strong></div>
       </section>
       <section className="panel">
-        <div className="panel-h refund-history-head"><div><h2>{tr('history')}</h2><p className="muted small">{tr('historyHint')}</p></div><div className="row wrap-row" style={{ gap: 10 }}><label className="payout-search"><Icon name="search" /><input aria-label={tr('search')} placeholder={tr('search')} value={search} onChange={e => setSearch(e.target.value)} /></label><button className="btn btn-secondary btn-sm" disabled={loading} onClick={() => setVersion(v => v + 1)}>{tr('refresh')}</button></div></div>
+        <div className="panel-h refund-history-head"><div><h2>{tr('history')}</h2><p className="muted small">{tr('historyHint')}</p></div><div className="row wrap-row" style={{ gap: 10 }}><label className="payout-search"><Icon name="search" /><input aria-label={tr('search')} placeholder={tr('search')} value={search} onChange={e => { setSearch(e.target.value); setHistoryPage(1); }} /></label><button className="btn btn-secondary btn-sm" disabled={loading} onClick={() => { setRequestPage(1); setHistoryPage(1); setVersion(v => v + 1); }}>{tr('refresh')}</button></div></div>
         {data?.hasMore && <p className="muted small refund-limit">{tr('limited')}</p>}
         {listError ? <Notice tone="danger">{t(`errors.${listError}`)}</Notice> : loading ? <p className="payout-loading" role="status">{tr('loading')}</p>
           : !rows.length ? <div className="empty-state"><span className="attn-ic indigo"><Icon name="refund" /></span><h3>{tr('empty')}</h3><p className="muted">{tr('emptyHint')}</p></div>
-          : !filtered.length ? <p className="payout-loading">{tr('noResults')}</p> : <div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{t('admin.merchant')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{t('admin.refundedAt')}</th><th><span className="sr-only">{tr('details')}</span></th></tr></thead><tbody>{filtered.map(v => <Fragment key={v.code}><tr><td><button className="payout-code" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{v.code}</button><span className="payout-deal">{v.order.number}</span>{v.test && <span className="chip warn">{tr('test')}</span>}</td><td>{itemTitle(v.title, null, v.optionLabel, locale)}</td><td>{v.merchant.name}</td><td><span>{v.order.name}</span><span className="payout-deal">{v.order.email}</span></td><td className="num">{formatMoney(v.priceCents, locale)}</td><td className="small">{v.refundedAt ? dateTime(v.refundedAt, locale) : '—'}</td><td><button className="btn btn-ghost btn-sm" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{tr(expanded === v.code ? 'close' : 'details')}</button></td></tr>{expanded === v.code && <tr className="payout-expanded" id={`refund-${v.code}`}><td colSpan={7}><RefundFacts voucher={v} /></td></tr>}</Fragment>)}</tbody></table></div>}
+          : !filtered.length ? <p className="payout-loading">{tr('noResults')}</p> : <><div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{t('admin.merchant')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{t('admin.refundedAt')}</th><th><span className="sr-only">{tr('details')}</span></th></tr></thead><tbody>{historyPageRows.map(v => <Fragment key={v.code}><tr><td><button className="payout-code" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{v.code}</button><span className="payout-deal">{v.order.number}</span>{v.test && <span className="chip warn">{tr('test')}</span>}</td><td>{itemTitle(v.title, null, v.optionLabel, locale)}</td><td>{v.merchant.name}</td><td><span>{v.order.name}</span><span className="payout-deal">{v.order.email}</span></td><td className="num">{formatMoney(v.priceCents, locale)}</td><td className="small">{v.refundedAt ? dateTime(v.refundedAt, locale) : '—'}</td><td><button className="btn btn-ghost btn-sm" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{tr(expanded === v.code ? 'close' : 'details')}</button></td></tr>{expanded === v.code && <tr className="payout-expanded" id={`refund-${v.code}`}><td colSpan={7}><RefundFacts voucher={v} /></td></tr>}</Fragment>)}</tbody></table></div><PaginationControls page={safeHistoryPage} pageSize={pageSize} total={filtered.length} onPageChange={setHistoryPage} onPageSizeChange={(size) => { setPageSize(size); setHistoryPage(1); setRequestPage(1); }} /></>}
       </section>
       </div>}
     </div>

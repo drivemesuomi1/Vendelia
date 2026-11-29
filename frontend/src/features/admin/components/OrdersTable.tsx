@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { api, ApiError } from "@/lib/api-client";
 import { formatMoney, loc } from "@/lib/format";
 import { ago, int } from "../format";
+import { PaginationControls } from "./PaginationControls";
 
 const STATUSES: AdminOrderStatus[] = ["paid", "pending", "failed", "refunded", "test"];
 
@@ -18,6 +19,8 @@ export function OrdersTable() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | AdminOrderStatus>("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     api<{ orders: AdminOrderDTO[] }>("/api/admin/orders")
@@ -35,6 +38,7 @@ export function OrdersTable() {
   }, [all, q, status, locale]);
 
   const paid = all.filter((o) => o.status === "paid");
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
   const paidCents = paid.reduce((a, o) => a + o.totalCents, 0);
   const tiles = [
     [t("admin.kpi.orders"), int(all.length, locale)],
@@ -58,12 +62,12 @@ export function OrdersTable() {
           <label className="search-box">
             <Icon name="search" />
             <span className="sr-only">{t("admin.ordersSearch")}</span>
-            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("admin.ordersSearch")} />
+            <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t("admin.ordersSearch")} />
           </label>
           <div className="seg" role="group" aria-label={t("admin.order.status")}>
-            <button type="button" aria-pressed={status === ""} onClick={() => setStatus("")}>{t("admin.tab.all")}</button>
+            <button type="button" aria-pressed={status === ""} onClick={() => { setStatus(""); setPage(1); }}>{t("admin.tab.all")}</button>
             {STATUSES.map((s) => (
-              <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>
+              <button key={s} type="button" aria-pressed={status === s} onClick={() => { setStatus(s); setPage(1); }}>
                 {t(`admin.ostatus.${s}`)} <small>{all.filter((o) => o.status === s).length}</small>
               </button>
             ))}
@@ -82,7 +86,7 @@ export function OrdersTable() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((o) => (
+              {pageRows.map((o) => (
                 <tr key={o.id}>
                   <td><b className="mono">{o.number}</b><small className="muted block">{ago((Date.now() - Date.parse(o.createdAt)) / 60000, locale)}</small></td>
                   <td>
@@ -104,6 +108,7 @@ export function OrdersTable() {
           {!orders && !error && <p className="muted empty-row">{t("admin.vo.loading")}</p>}
           {orders && rows.length === 0 && <p className="muted empty-row">{t("admin.noResults")}</p>}
         </div>
+        {!!rows.length && <PaginationControls page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
       </section>
     </>
   );

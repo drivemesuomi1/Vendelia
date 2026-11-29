@@ -244,6 +244,19 @@
 .meter span{display:block;height:100%;background:var(--ok);border-radius:3px}
 .toolbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px}
 .toolbar>.row{flex-wrap:wrap}
+.pagination-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 4px 2px;border-top:1px solid var(--line);margin-top:12px}
+.pagination-range{color:var(--navy-50);font-size:12.5px;font-variant-numeric:tabular-nums}
+.pagination-tools{display:flex;align-items:center;justify-content:flex-end;gap:18px;flex-wrap:wrap;margin-left:auto}
+.pagination-size{display:inline-flex;align-items:center;gap:8px;color:var(--navy-70);font-size:12.5px;white-space:nowrap}
+.pui .pagination-size .select{min-height:34px;height:34px;padding:0 28px 0 9px;font-size:12.5px}
+.pagination-nav{display:flex;align-items:center;gap:4px}
+.pagination-nav button{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--navy-70);font:500 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+.pagination-nav button:hover:not(:disabled){background:var(--hover);color:var(--navy)}
+.pagination-nav button[aria-current="page"]{background:#fff;border-color:var(--line);box-shadow:var(--a-shadow);color:var(--indigo);font-weight:600}
+.pagination-nav button:disabled{opacity:.4;cursor:not-allowed}
+.pagination-nav .pagination-step{padding:0 10px;white-space:nowrap}
+.pagination-nav>span{padding:0 2px;color:var(--navy-50)}
+@media(max-width:650px){.pagination-controls{align-items:flex-start}.pagination-tools{width:100%;justify-content:space-between;margin:0}.pagination-nav{max-width:100%;overflow-x:auto}}
 .search-box{position:relative;flex:1;min-width:220px;max-width:340px}
 .search-box .icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--navy-50)}
 .search-box .input{padding-left:36px;min-height:36px;font-size:13.5px;background:var(--soft)}

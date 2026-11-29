@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { api, ApiError } from "@/lib/api-client";
 import { formatMoney, formatPct, itemTitle } from "@/lib/format";
 import { dateTime } from "../format";
+import { PaginationControls } from "./PaginationControls";
 
 const VIEWS = ["bought", "used", "refunded"] as const;
 type View = (typeof VIEWS)[number];
@@ -34,6 +35,8 @@ export function AdminVouchers() {
   const [lists, setLists] = useState<Partial<Record<View, AdminVoucherDTO[]>>>({});
   const [listError, setListError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   async function open(raw: string) {
     if (busy) return;
@@ -61,11 +64,11 @@ export function AdminVouchers() {
     setBusy(true); setError(null); setRedeemed(false);
     try {
       const result = await api<{ voucher: AdminVoucherDTO }>('/api/admin/vouchers/redeem', { body: { code: voucher.code } });
-      setVoucher(result.voucher); setRedeemed(true); setLists({});
+      setVoucher(result.voucher); setRedeemed(true); setLists({}); setPage(1);
     } catch (e) {
       setError(e instanceof ApiError ? e.code : 'network');
       // Discard stale eligibility after a redemption/refund in another session.
-      setVoucher(null); setLists({});
+      setVoucher(null); setLists({}); setPage(1);
     } finally { setBusy(false); }
   }
 
@@ -100,6 +103,8 @@ export function AdminVouchers() {
       || v.order.email.toLowerCase().includes(needle)
       || (v.order.name ?? "").toLowerCase().includes(needle));
   }, [loaded, q, locale]);
+  const safePage = Math.min(page, Math.max(1, Math.ceil((rows?.length ?? 0) / pageSize)));
+  const pageRows = rows?.slice((safePage - 1) * pageSize, safePage * pageSize) ?? [];
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -124,10 +129,10 @@ export function AdminVouchers() {
           <label className="search-box">
             <Icon name="search" />
             <span className="sr-only">{t("admin.vouchersSearch")}</span>
-            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("admin.vouchersSearch")} />
+            <input className="input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={t("admin.vouchersSearch")} />
           </label>
           <div className="seg" role="group" aria-label={t("admin.vo.list")}>
-            {VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{t(`admin.vo.tab.${v}`)}</button>)}
+            {VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); setPage(1); }}>{t(`admin.vo.tab.${v}`)}</button>)}
           </div>
         </div>
         {listError ? <Notice tone="danger" icon="xc">{t(`errors.${listError}`)}</Notice>
@@ -152,7 +157,7 @@ export function AdminVouchers() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((v) => (
+                  {pageRows.map((v) => (
                     <tr key={v.code} className={`vo-row${voucher?.code === v.code ? " is-open" : ""}`} onClick={() => open(v.code)}>
                       <td><button type="button" className="vo-code-btn mono" onClick={(e) => { e.stopPropagation(); void open(v.code); }}>{v.code}</button></td>
                       <td><span className="vo-deal">{itemTitle(v.title, null, v.optionLabel, locale)}</span></td>
@@ -166,6 +171,7 @@ export function AdminVouchers() {
               </table>
             </div>
           )}
+        {!!rows?.length && <PaginationControls page={safePage} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
       </section>
     </div>
   );

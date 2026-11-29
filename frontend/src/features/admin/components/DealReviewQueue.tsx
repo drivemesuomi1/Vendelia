@@ -10,6 +10,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { formatDate, formatMoney, loc } from "@/lib/format";
 import { useAppData } from "@/lib/meta-context";
 import { DealChip } from "@/features/portal-demo/DealChip";
+import { PaginationControls } from "./PaginationControls";
 
 const TABS = ["pending", "live", "rejected", "all"] as const;
 type Tab = (typeof TABS)[number];
@@ -21,6 +22,8 @@ export function DealReviewQueue() {
   const [deals, setDeals] = useState<AdminDealDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("pending");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // One list of every deal (pending first); the tabs filter it here so the counts stay right.
   useEffect(() => {
@@ -31,13 +34,14 @@ export function DealReviewQueue() {
 
   const all = deals ?? [];
   const rows = all.filter((d) => tab === "all" || d.status === tab);
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
   const count = (s: Tab) => (s === "all" ? all.length : all.filter((d) => d.status === s).length);
 
   return (
     <>
       <div className="seg seg-tabs" role="group" aria-label={t("admin.mb.statusFilter")}>
         {TABS.map((s) => (
-          <button key={s} type="button" aria-pressed={tab === s} onClick={() => setTab(s)}>
+          <button key={s} type="button" aria-pressed={tab === s} onClick={() => { setTab(s); setPage(1); }}>
             {t(`admin.tab.${s}`)} <small>{deals ? count(s) : ""}</small>
           </button>
         ))}
@@ -66,7 +70,7 @@ export function DealReviewQueue() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((d) => (
+                {pageRows.map((d) => (
                   <tr key={d.id}>
                     <td>
                       <div className="cell-deal">
@@ -93,6 +97,7 @@ export function DealReviewQueue() {
             </table>
           </div>
         )}
+        {rows.length > 0 && <PaginationControls page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />}
       </section>
     </>
   );
