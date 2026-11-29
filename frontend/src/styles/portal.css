@@ -592,7 +592,7 @@
 .voucher-camera p{position:absolute;bottom:10px;left:12px;right:12px;color:#fff;text-align:center;font-size:12px;background:#17223be6;padding:9px;border-radius:8px;margin:0}
 
 /* Database-backed support refunds: review first, then confirm a voucher state change. */
-.refund-page{display:flex;flex-direction:column;gap:22px}.refund-workspace{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.3fr);gap:20px}
+.refund-page{display:flex;flex-direction:column;gap:22px}.refund-tabs{align-self:flex-start;max-width:100%;overflow-x:auto}.refund-tabs button{min-height:36px}.refund-tabs button small{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--soft);font-size:11px}.refund-tab-panel{display:flex;flex-direction:column;gap:22px}.refund-workspace{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.3fr);gap:20px}
 .refund-entry,.refund-review{padding:26px}.refund-entry h2{margin:18px 0 8px}.refund-entry form{margin:24px 0 18px}.refund-entry .btn{align-self:flex-start}
 .refund-review>.row{gap:12px;flex-wrap:wrap}.refund-review h2{margin:0}.refund-review-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:300px;text-align:center;gap:12px}.refund-review-empty .icon{width:36px;height:36px;color:var(--navy-50)}.refund-review-empty h3,.refund-review-empty p{margin:0;max-width:310px}
 .refund-confirm{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.refund-facts .facts{margin:16px 0}.refund-facts .facts>div{grid-template-columns:150px 1fr}.refund-facts dd{overflow-wrap:anywhere}
@@ -613,8 +613,10 @@
 .support-report-count,.support-total{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 9px;border-radius:999px;background:var(--soft);color:var(--navy-70);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .support-report h3{font-size:14px;line-height:1.4;font-weight:600}
 .support-report>p{min-height:40px;margin:5px 0 16px;color:var(--navy-70);font-size:12.5px;line-height:1.5}
-.pui .support-download{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:38px;margin-top:auto;border-color:#D9D7F5;color:var(--indigo);background:#F7F6FF;font-size:12.5px;font-weight:600}
-.pui .support-download:hover:not(:disabled){border-color:#B9B4EE;background:#EFEDFF}
+.pui .support-download{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:40px;margin-top:auto;border-color:var(--indigo);border-radius:8px;color:#fff;background:var(--indigo);font-size:12px;font-weight:600}
+.pui .support-download:hover:not(:disabled){border-color:var(--indigo-600);background:var(--indigo-600)}
+.support-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin-top:auto}
+.pui .support-downloads .support-download{margin:0;padding:0 8px;font-size:12px}
 .support-download .icon{width:16px;height:16px}
 .support-email-card{overflow:hidden}
 .support-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 24px 16px}

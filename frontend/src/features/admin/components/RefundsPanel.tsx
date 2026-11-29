@@ -29,6 +29,7 @@ export function RefundsPanel() {
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'manage' | 'history'>('manage');
   useEffect(() => {
     let active = true;
     setLoading(true); setListError(null);
@@ -75,6 +76,11 @@ export function RefundsPanel() {
   return (
     <div className="refund-page">
       <Notice tone="indigo">{tr('notice')}</Notice>
+      <div className="seg refund-tabs" role="group" aria-label={tr('tabsLabel')}>
+        <button type="button" aria-pressed={activeTab === 'manage'} onClick={() => setActiveTab('manage')}>{tr('requestsTab')} {requests.length > 0 && <small>{requests.length}</small>}</button>
+        <button type="button" aria-pressed={activeTab === 'history'} onClick={() => setActiveTab('history')}>{tr('history')} {rows.length > 0 && <small>{rows.length}</small>}</button>
+      </div>
+      {activeTab === 'manage' ? <div className="refund-tab-panel">
       <section className="panel" aria-label={tr('requestsTitle')}>
         <div className="panel-h"><div><h2>{tr('requestsTitle')} {requests.length > 0 && <span className="chip warn">{requests.length}</span>}</h2><p className="muted small">{tr('requestsHint')}</p></div></div>
         {!requests.length ? <p className="payout-loading">{tr('requestsEmpty')}</p> : <div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{tr('requestedAt')}</th><th><span className="sr-only">{tr('requestsReview')}</span></th></tr></thead><tbody>{requests.map(r => <tr key={r.code}><td><span className="mono">{r.code}</span><span className="payout-deal">{r.orderNumber}</span></td><td>{itemTitle(r.title, null, r.optionLabel, locale)}{r.reason && <span className="payout-deal">{tr('reasonLabel')}: {r.reason}</span>}</td><td><span>{r.name}</span><span className="payout-deal">{r.email}</span></td><td className="num">{formatMoney(r.priceCents, locale)}</td><td className="small">{dateTime(r.requestedAt, locale)}</td><td><button className="btn btn-secondary btn-sm" type="button" onClick={() => review(r.code)}>{tr('requestsReview')}</button></td></tr>)}</tbody></table></div>}
@@ -103,6 +109,7 @@ export function RefundsPanel() {
           </>}
         </div>
       </section>
+      </div> : <div className="refund-tab-panel">
       <section className="refund-summary" aria-label={tr('summary')}>
         <div className="panel"><span className="muted small">{tr('recorded')}</span><strong>{data && !listError ? rows.length : '—'}</strong></div>
         <div className="panel"><span className="muted small">{tr('value')}</span><strong>{data && !listError ? formatMoney(total, locale) : '—'}</strong></div>
@@ -115,6 +122,7 @@ export function RefundsPanel() {
           : !rows.length ? <div className="empty-state"><span className="attn-ic indigo"><Icon name="refund" /></span><h3>{tr('empty')}</h3><p className="muted">{tr('emptyHint')}</p></div>
           : !filtered.length ? <p className="payout-loading">{tr('noResults')}</p> : <div className="table-wrap"><table className="refund-table"><thead><tr><th>{t('vouchers.code')}</th><th>{t('business.colDeal')}</th><th>{t('admin.merchant')}</th><th>{tr('customer')}</th><th className="num">{t('business.colPrice')}</th><th>{t('admin.refundedAt')}</th><th><span className="sr-only">{tr('details')}</span></th></tr></thead><tbody>{filtered.map(v => <Fragment key={v.code}><tr><td><button className="payout-code" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{v.code}</button><span className="payout-deal">{v.order.number}</span>{v.test && <span className="chip warn">{tr('test')}</span>}</td><td>{itemTitle(v.title, null, v.optionLabel, locale)}</td><td>{v.merchant.name}</td><td><span>{v.order.name}</span><span className="payout-deal">{v.order.email}</span></td><td className="num">{formatMoney(v.priceCents, locale)}</td><td className="small">{v.refundedAt ? dateTime(v.refundedAt, locale) : '—'}</td><td><button className="btn btn-ghost btn-sm" aria-expanded={expanded === v.code} aria-controls={`refund-${v.code}`} onClick={() => setExpanded(expanded === v.code ? null : v.code)}>{tr(expanded === v.code ? 'close' : 'details')}</button></td></tr>{expanded === v.code && <tr className="payout-expanded" id={`refund-${v.code}`}><td colSpan={7}><RefundFacts voucher={v} /></td></tr>}</Fragment>)}</tbody></table></div>}
       </section>
+      </div>}
     </div>
   );
 }
