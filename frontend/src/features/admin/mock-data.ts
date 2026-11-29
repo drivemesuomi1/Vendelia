@@ -285,24 +285,3 @@ export function demoRefundRows(data: AdminDemoData): AdminRefundRowDTO[] {
       };
     });
 }
-
-export function demoSupport(data: AdminDemoData) {
-  const now = Date.now();
-  return {
-    emails: data.orders.slice(0, 6).map((o, i) => ({
-      id: `e${i}`,
-      to: o.email,
-      subject: i % 3 === 2 ? "Lahjakorttisi vanhenee pian" : `Tilausvahvistus ${o.number}`,
-      body: "",
-      template: i % 3 === 2 ? "expiry-reminder" : "order-confirmation",
-      createdAt: new Date(now - o.minutesAgo * 6e4).toISOString(),
-    })),
-    entries: data.activity.map((a, i) => ({
-      id: `a${i}`,
-      action: a.action,
-      entity: a.action === "refund" ? "voucher" : a.action === "merchantActivated" || a.action === "suspended" ? "merchant" : "deal",
-      entityId: a.target,
-      createdAt: new Date(now - a.minutesAgo * 6e4).toISOString(),
-    })),
-  };
-}

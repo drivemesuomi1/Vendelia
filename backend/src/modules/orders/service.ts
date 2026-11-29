@@ -431,7 +431,12 @@ export class OrderService {
     await this.sql`UPDATE public.refund_requests r SET status = 'approved', resolved_at = now()
       FROM public.vouchers v WHERE v.id = r.voucher_id AND r.status = 'pending'
         AND (v.status = 'refunded' OR v.refunded_at IS NOT NULL)`;
-    const rows = await this.sql<{ code: string; reason: string | null; created_at: string; title: LocalizedText;
+    const [countRows, rows] = await Promise.all([
+      this.sql<{ total: number }[]>`SELECT count(*)::int AS total
+        FROM public.refund_requests r JOIN public.vouchers v ON v.id = r.voucher_id
+        WHERE r.status = 'pending' AND v.status IN ('active', 'expired')
+          AND v.redeemed_at IS NULL AND v.refunded_at IS NULL`,
+      this.sql<{ code: string; reason: string | null; created_at: string; title: LocalizedText;
       option_label: LocalizedText | null; price_cents: number; number: string; email: string; first_name: string; last_name: string }[]>`
       SELECT v.code, r.reason, to_json(r.created_at) AS created_at, oi.title, oi.option_label, v.price_cents,
         o.number, o.email, o.first_name, o.last_name
@@ -439,8 +444,9 @@ export class OrderService {
       JOIN public.vouchers v ON v.id = r.voucher_id JOIN public.order_items oi ON oi.id = v.order_item_id
       JOIN public.orders o ON o.id = v.order_id
       WHERE r.status = 'pending' AND v.status IN ('active', 'expired') AND v.redeemed_at IS NULL AND v.refunded_at IS NULL
-      ORDER BY r.created_at LIMIT 100`;
-    return { requests: rows.map((r) => ({ code: r.code, reason: r.reason, requestedAt: iso(r.created_at), title: r.title,
+      ORDER BY r.created_at LIMIT 100`,
+    ]);
+    return { total: countRows[0]?.total ?? 0, requests: rows.map((r) => ({ code: r.code, reason: r.reason, requestedAt: iso(r.created_at), title: r.title,
       optionLabel: r.option_label, priceCents: r.price_cents, orderNumber: r.number, email: r.email,
       name: `${r.first_name} ${r.last_name}`.trim() })) };
   }
@@ -549,9 +555,9 @@ export class OrderService {
   }
 
   /**
-   * Support can refund an unused voucher even after cancellation/expiry. A voucher paid through Visma Pay is
-   * refunded there first (one product unit, so the right business is debited from its next settlement); if
-   * Visma Pay refuses, the voucher stays active. Test vouchers move no money.
+   * Support can refund an unused voucher even after cancellation/expiry. A paid, non-test Visma Pay voucher is
+   * refunded there first (one product unit, so the right business is debited from its next settlement); if Visma
+   * Pay refuses, the voucher stays active. Test/unpaid and non-Visma orders only change voucher state.
    */
   async refundForAdmin(rawCode: string): Promise<AdminVoucherDTO> {
     const parsed = voucherCodeSchema.safeParse(rawCode);
@@ -627,11 +633,12 @@ export class OrderService {
   async adminOrders(limit = 500): Promise<AdminOrderDTO[]> {
     const rows = await this.sql<{
       id: string; number: string; status: string; email: string; payment_method: string; total_cents: number;
-      created_at: string; paid_at: string | null; vouchers: number; refunded: number;
+      created_at: string; paid_at: string | null; email_status: 'pending' | 'sent' | 'failed'; email_sent_at: string | null;
+      vouchers: number; refunded: number;
       items: { qty: number; title: LocalizedText; option_label: LocalizedText | null; merchant_name: string }[];
     }[]>`
-      SELECT o.id, o.number, o.status, o.email, o.payment_method, o.total_cents,
-        to_json(o.created_at) AS created_at, to_json(o.paid_at) AS paid_at,
+      SELECT o.id, o.number, o.status, o.email, o.payment_method, o.total_cents, o.email_status,
+        to_json(o.created_at) AS created_at, to_json(o.paid_at) AS paid_at, to_json(o.email_sent_at) AS email_sent_at,
         (SELECT count(*)::int FROM public.vouchers v WHERE v.order_id = o.id) AS vouchers,
         (SELECT count(*)::int FROM public.vouchers v WHERE v.order_id = o.id AND v.status = 'refunded') AS refunded,
         coalesce((SELECT jsonb_agg(jsonb_build_object('qty', oi.qty, 'title', oi.title, 'option_label', oi.option_label,
@@ -646,6 +653,7 @@ export class OrderService {
         : r.status as 'paid' | 'pending' | 'failed',
       email: r.email, paymentMethod: r.payment_method, totalCents: r.total_cents,
       createdAt: iso(r.created_at), paidAt: isoOrNull(r.paid_at),
+      emailStatus: r.email_status, emailSentAt: isoOrNull(r.email_sent_at),
       items: r.items.map((i) => ({ qty: i.qty, title: i.title, optionLabel: i.option_label, merchantName: i.merchant_name })),
     }));
   }

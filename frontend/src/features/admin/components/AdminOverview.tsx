@@ -20,7 +20,7 @@ const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
  * Admin home for the business -> deal -> review flow: what needs attention, how businesses and deals
  * are progressing, and recent activity, all from the database.
  */
-export function AdminOverview({ businesses, deals: records }: { businesses: AdminMerchantDTO[]; deals: AdminDealDTO[] }) {
+export function AdminOverview({ businesses, deals: records, refundRequestsPending }: { businesses: AdminMerchantDTO[]; deals: AdminDealDTO[]; refundRequestsPending: number }) {
   const { t, locale } = useI18n();
   const { meta } = useAppData();
   // A deal that is waiting again after a review was edited and resubmitted by the business.
@@ -65,6 +65,7 @@ export function AdminOverview({ businesses, deals: records }: { businesses: Admi
     { label: t("admin.ov.dealsSubmitted"), value: int(s.submittedInRange, locale) },
     { label: t("admin.dr.pending"), value: int(pending.length, locale) },
     { label: t("admin.dr.live"), value: int(live.length, locale) },
+    { label: t("admin.ov.refundsPending"), value: int(refundRequestsPending, locale) },
     { label: t("admin.ov.approvalRate"), value: s.approvalRate === null ? "–" : ratio(s.approvalRate, locale, 0) },
     { label: t("admin.ov.oldestWait"), value: s.oldestWaitHours === null ? "–" : s.oldestWaitHours < 24 ? t("admin.ov.hours", { n: Math.max(1, Math.round(s.oldestWaitHours)) }) : t("admin.ov.days", { n: Math.round(s.oldestWaitHours / 24) }) },
   ];
@@ -86,6 +87,7 @@ export function AdminOverview({ businesses, deals: records }: { businesses: Admi
   const attention: { n: number; label: string; href: string; icon: IconName; tone: "warn" | "danger" | "indigo" }[] = [
     { n: pending.length, label: t("admin.attn.deals"), href: `${base}/deals`, icon: "doc", tone: "warn" },
     { n: pendingBiz.length, label: t("admin.attn.merchants"), href: `${base}/businesses`, icon: "store", tone: "warn" },
+    { n: refundRequestsPending, label: t("admin.attn.refunds"), href: `${base}/refunds`, icon: "refund", tone: "warn" },
   ];
 
   type Event = { at: string; text: string; icon: IconName };

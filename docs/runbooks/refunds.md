@@ -8,7 +8,9 @@ then select **Record refund**. Only an unused voucher can be refunded. Support
 may override the cancellation window and expiry; already-used vouchers are
 rejected even if the page was opened before the business redeemed it.
 
-The backend atomically updates the existing voucher:
+The backend locks the voucher, rechecks eligibility, and performs the state
+change only after any required Visma Pay refund has been accepted. The saved
+voucher update is equivalent to:
 
 ```sql
 UPDATE public.vouchers
@@ -24,11 +26,19 @@ racing with redemption can have only one winner because both conditional updates
 lock the same row. Repeating a refund returns 409 and preserves its original date.
 Full voucher value is recorded; partial refunds and undo are not supported.
 
-This is a **voucher-state refund only**. No money transfer, provider refund, ledger
-reversal, refund email or audit event is implemented. The screen states this.
-Test/unpaid vouchers are supported and labelled. Order status remains unchanged:
-refunding one voucher must not mark a multi-voucher order fully refunded. The
-existing order status constraint has no `refunded` value.
+For a paid, non-test order recorded as paid through Visma Pay, the backend first
+requests a per-product refund from Visma Pay. It marks the voucher refunded and
+saves the provider refund ID only after Visma Pay accepts. If the provider
+refuses, the voucher remains usable. Test/unpaid vouchers and orders not paid
+through Visma Pay only have their voucher status changed; no money is moved.
+The customer receives a confirmation email after the saved state change. Order
+status remains unchanged: refunding one voucher must not mark a multi-voucher
+order fully refunded.
+
+The provider call and voucher update run while the voucher row is locked inside
+a database transaction. Visma Pay is an external system, so a network timeout
+or database failure after provider acceptance can still require manual
+reconciliation. The provider's refund ID is stored in `vouchers.provider_refund_id`.
 
 ## APIs and files
 
@@ -54,12 +64,20 @@ The UI has English, Finnish and Swedish translations. Search supports voucher,
 order, deal, business and customer email. Full voucher details link to Admin ->
 Vouchers. No fake refund history appears when requests fail.
 
+Open customer requests are also counted on the Admin Overview dashboard, in
+both its KPI grid and “Needs attention” list. Selecting the attention item opens
+Admin -> Refunds. The count includes all actionable pending requests, even when
+the Refunds page lists only its oldest 100. The existing `011_refund_requests.sql`
+migration is required; no additional database migration was added for the dashboard.
+
 ## Database and rollout
 
-No new SQL migration is required. Migration 001 already provides `vouchers.status`,
-`refunded_at`, `redeemed_at`, expiry and order/item/business relationships.
-Deploy the code and reload the admin Refunds page. No live refund was executed by
-the coding agent. Refund data must come from explicit admin confirmation.
+No new SQL migration is introduced for the overview count. The existing customer
+refund-request queue requires migration `011_refund_requests.sql`; real Visma Pay
+checkout and provider refunds require `012_visma_pay.sql`. Voucher status,
+`refunded_at`, `redeemed_at`, expiry and order/item/business relationships come
+from migration 001. Deploy the code and reload Admin Overview. No live refund was
+executed by the coding agent. Refund data must come from explicit admin confirmation.
 
 ## Verification
 
@@ -78,12 +96,14 @@ refund-vs-redemption races, saved list details and unchanged order status. Fixtu
 tests require a fresh `TEST_MERCHANT_AUTH_DATABASE_URL` named
 `vendelia_test_merchantauth...`; never point it at production.
 
-## Later payment integration
+## Operational checks
 
-Before using this as a real-money refund workflow, design refund request/provider
-status records, idempotent payment operations, accounting reversals, actor/reason
-audit records and customer notifications. A provider refund is external to the
-PostgreSQL transaction; do not assume a database rollback can undo money movement.
+The integration is active only when `PAYMENT_PROVIDER=visma` and valid server
+credentials are configured. Production refund availability must be confirmed
+with Visma Pay. Reconcile Visma Pay's refund records against
+`vouchers.provider_refund_id`, especially after provider timeouts or database
+errors; a database rollback cannot undo a refund already accepted by Visma Pay.
+See [Visma Pay setup](../visma-pay.md) for provider/channel limitations.
 
 ## Business portal scope
 

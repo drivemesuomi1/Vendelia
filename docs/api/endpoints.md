@@ -73,12 +73,14 @@ planned unless otherwise documented.
 | GET | `/api/admin/deals?status` | Review queue |
 | GET | `/api/admin/vouchers?view=bought\|used` | Admin-only latest 25 issued or redeemed vouchers from the database |
 | GET | `/api/admin/vouchers/:code` | Admin-only voucher, buyer, order and business details |
+| GET | `/api/admin/orders` | Latest 500 orders, including the recorded voucher-email status and sent timestamp |
 | POST | `/api/admin/vouchers/redeem` | Implemented after migration 009: `{ code }` atomically redeems an active, unexpired voucher, recording the verified admin UUID/role; returns `{ voucher }` |
 | POST | `/api/admin/deals/:id/review` | `{ decision: approve|reject, note? }` |
 | GET/POST | `/api/admin/merchants` | List / create business records, with optional new login provisioning. After migration 010, duplicate Business IDs return 409 `business_id_confirmation_required` with matching `businesses`; resend with `allowDuplicateBusinessId: true` to explicitly proceed. |
 | GET | `/api/admin/merchants/:id` | Business details |
 | POST | `/api/admin/merchants/:id/status` | Activate / suspend / mark pending |
 | GET/PUT | `/api/admin/settings/commission` | `{ rateBps }` |
-| GET/POST | `/api/admin/refunds` | Implemented: latest 100 saved refund details / `{ code }` atomically marks an unused voucher refunded; no payment-provider money movement |
-| GET | `/api/admin/audit` · `/api/admin/emails` | Audit log, email outbox |
-| POST | `/api/admin/jobs/:name/run` | `voucher-expiry`, `expiry-reminders`, `payout-run`, `dac7-report` |
+| GET/POST | `/api/admin/refunds` | Implemented: latest 100 saved refund details / `{ code }` refunds paid, non-test Visma orders through Visma Pay before marking the voucher refunded; test/unpaid and non-Visma orders only change voucher status |
+| GET | `/api/admin/refund-requests` | Implemented: `{ total, requests }` for customer refund requests awaiting admin review; used by Refunds and the Overview dashboard |
+| GET | `/api/admin/audit` · `/api/admin/emails` | Not implemented; the admin Support page does not claim to show a persistent audit log or complete email outbox |
+| POST | `/api/admin/jobs/:name/run` | Not implemented; expiry reminders, payout execution and DAC7 generation are not triggered from the Support page |

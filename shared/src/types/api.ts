@@ -260,6 +260,8 @@ export interface AdminOrderDTO {
   totalCents: number;
   createdAt: string;
   paidAt: string | null;
+  emailStatus: "pending" | "sent" | "failed";
+  emailSentAt: string | null;
   /** Order lines, as snapshotted at purchase. */
   items: { qty: number; title: LocalizedText; optionLabel: LocalizedText | null; merchantName: string }[];
 }
@@ -366,7 +368,7 @@ export interface AdminRefundRequestDTO {
   code: string; reason: string | null; requestedAt: string; title: LocalizedText; optionLabel: LocalizedText | null;
   priceCents: number; orderNumber: string; email: string; name: string;
 }
-export interface AdminRefundRequestListDTO { requests: AdminRefundRequestDTO[] }
+export interface AdminRefundRequestListDTO { requests: AdminRefundRequestDTO[]; total: number }
 
 export interface AdminRefundListDTO {
   refunds: AdminVoucherDTO[];

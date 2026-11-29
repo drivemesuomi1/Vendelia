@@ -598,5 +598,48 @@
 .refund-confirm{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}.refund-facts .facts{margin:16px 0}.refund-facts .facts>div{grid-template-columns:150px 1fr}.refund-facts dd{overflow-wrap:anywhere}
 .refund-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.refund-summary>.panel{padding:20px 24px;display:flex;flex-direction:column;gap:12px}.refund-summary strong{font-size:27px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.refund-summary strong.small{font-size:15px;margin-top:6px}
 .refund-history-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.refund-limit{padding:0 24px}.refund-table td{vertical-align:middle}.refund-table .num{white-space:nowrap}.refund-table .chip{font-size:10px;padding:2px 7px}
+
+/* ---------- Admin support and reports ---------- */
+.support-page{display:grid;gap:18px;min-width:0}
+.support-reports{padding:24px!important}
+.support-section-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:20px}
+.support-section-head h2,.support-card-head h2,.support-status-card h2{font-size:16px;font-weight:600;line-height:1.35}
+.support-section-head p,.support-card-head p,.support-status-card p{margin-top:4px;color:var(--navy-70);font-size:13px;line-height:1.55}
+.support-section-icon,.support-report-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;background:var(--info-bg);color:var(--indigo)}
+.support-section-icon .icon,.support-report-icon .icon{width:19px;height:19px}
+.support-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.support-report{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:18px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(180deg,#fff 0%,#FCFCFB 100%)}
+.support-report-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:14px}
+.support-report-count,.support-total{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 9px;border-radius:999px;background:var(--soft);color:var(--navy-70);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.support-report h3{font-size:14px;line-height:1.4;font-weight:600}
+.support-report>p{min-height:40px;margin:5px 0 16px;color:var(--navy-70);font-size:12.5px;line-height:1.5}
+.pui .support-download{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:38px;margin-top:auto;border-color:#D9D7F5;color:var(--indigo);background:#F7F6FF;font-size:12.5px;font-weight:600}
+.pui .support-download:hover:not(:disabled){border-color:#B9B4EE;background:#EFEDFF}
+.support-download .icon{width:16px;height:16px}
+.support-email-card{overflow:hidden}
+.support-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px 24px 16px}
+.support-title-line{display:flex;align-items:center;gap:10px}
+.support-card-head .btn{flex:none}
+.support-table-scroll{max-height:560px;overflow:auto;border-top:1px solid var(--line)}
+.support-table{min-width:760px}
+.pui .support-table thead{position:sticky;top:0;z-index:1;background:#F7F7F4}
+.pui .support-table th{padding:11px 16px;background:#F7F7F4;border-bottom:1px solid var(--line)}
+.pui .support-table td{padding:12px 16px;vertical-align:middle;font-size:13px}
+.pui .support-table tbody tr:hover td{background:#FAFAF8}
+.support-table td:first-child{font-weight:600;white-space:nowrap}
+.support-status{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;padding:4px 9px;border-radius:999px;background:var(--soft);color:var(--navy-70);font-size:12px;font-weight:500}
+.support-status i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.support-status.sent{background:var(--ok-bg);color:var(--ok)}
+.support-status.failed{background:var(--bad-bg);color:var(--bad)}
+.support-status.pending{background:var(--info-bg);color:var(--indigo)}
+.support-table-foot{padding:10px 24px;color:var(--navy-50);font-size:12px;border-top:1px solid var(--line)}
+.support-secondary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.support-status-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:14px;padding:18px 20px}
+.support-status-card .muted-icon{width:36px;height:36px;background:var(--soft);color:var(--navy-50)}
+.support-status-card .muted-icon .icon{width:17px;height:17px}
+.support-status-card p{margin-bottom:0}
+.support-not-connected{grid-column:2;justify-self:start;margin-top:-3px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--navy-50);font-size:11px;font-weight:600}
+@media(max-width:900px){.support-report-grid{grid-template-columns:1fr}.support-report>p{min-height:0}.support-secondary-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.support-reports{padding:18px!important}.support-card-head{padding:16px}.support-status-card{padding:16px}.support-table-foot{padding:10px 16px}}
 @media(max-width:850px){.refund-workspace{grid-template-columns:1fr}.refund-review-empty{min-height:180px}}
 @media(max-width:600px){.refund-summary{grid-template-columns:1fr}.refund-entry,.refund-review{padding:20px}.refund-table{min-width:1000px}.refund-facts .facts>div{grid-template-columns:1fr;gap:3px}}
