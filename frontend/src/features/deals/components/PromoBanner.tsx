@@ -31,7 +31,7 @@ export function PromoBanner({ locale, meta }: { locale: Locale; meta: MetaDTO })
       </div>
       <div className="promo-art">
         <div className="promo-frame">
-          <img src="/banner/home-services.webp" alt="" width={1434} height={724} fetchPriority="high" />
+          <img src="/banner/home-services-2.webp" alt="" width={1434} height={724} fetchPriority="high" />
           {PANELS.map((p) => {
             const c = meta.categories.find((x) => x.id === p.category);
             return c ? (
