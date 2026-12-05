@@ -19,6 +19,16 @@ No SQL migration or new environment variable is required.
 - Loading, error/retry, empty, no-search-results and responsive layouts are covered.
 - **Refresh** reloads saved redemptions. The successful redemption notice links
   directly to this page.
+- Download the returned redemption preview as CSV or PDF. Exports include
+  voucher/order/deal references and the current per-voucher tax, fee and earnings
+  calculation. Downloads are disabled in example mode so sample data cannot be
+  mistaken for business records. When the API indicates more records exist, the
+  export covers only the same latest 200 rows shown by the preview.
+- Filter the summary, redemption activity and downloads by all time, this month,
+  last month or an inclusive custom date range. Dates use the Europe/Helsinki
+  calendar and are based on each voucher's redemption time. Both export formats
+  include totals for the selected rows; CSV ends with a totals row and PDF ends
+  with a separate totals page.
 - English, Finnish and Swedish translations are provided.
 
 There is intentionally no invented transfer date, paid status or payout history.

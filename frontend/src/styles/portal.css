@@ -584,6 +584,14 @@
 .payout-metric strong{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 .payout-test-note{display:flex;align-items:flex-start;gap:9px;margin:0;font-size:12px;color:var(--navy-50)}
 .payout-test-note .icon,.payout-footer .icon{flex-shrink:0}
+.payout-date-filter{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#fafaf8}
+.payout-date-filter label{display:grid;gap:5px;color:var(--navy-70);font-size:12px;font-weight:600}
+.payout-date-filter select,.payout-date-filter input{min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--navy);font:inherit;font-size:13px}
+.payout-date-filter select{min-width:160px}.payout-date-filter input{min-width:150px}.payout-date-error{align-self:center;color:var(--bad);font-size:12px}
+.payout-report-card{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:18px 22px}
+.payout-report-card h2{font-size:15px;font-weight:600}
+.payout-report-card p{margin-top:4px;max-width:650px;line-height:1.5}
+.payout-report-buttons{gap:8px}
 .payout-table-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .payout-search{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;max-width:100%;color:var(--navy-50)}
 .payout-search input{border:0;background:transparent;color:inherit;min-width:0;width:230px;font:inherit;font-size:13px;outline:none}.payout-search:focus-within{outline:2px solid var(--indigo);outline-offset:2px}
