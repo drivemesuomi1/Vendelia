@@ -82,6 +82,8 @@ it("reads Boarding API settings and keeps the callback off non-public addresses"
   const parsed = boardingConfig(env)!;
   assert.equal(parsed.callbackUrl, "https://www.vendelia.fi/api/payments/visma/boarding");
   assert.equal(parsed.apiBaseUrl, "https://boarding.vismapay.com/boardings");
+  assert.equal(parsed.channelId, 42650, "applications are attached to Vendelia's live channel by default");
+  assert.equal(boardingConfig({ ...env, VISMA_BOARDING_PRICE_PACKAGE: "Express-0" })!.pricePackage, "Express-0");
   assert.equal(boardingConfig({ ...env, PUBLIC_SITE_URL: "http://localhost:3000" })!.callbackUrl, null);
   assert.equal(boardingConfig({ ...env, PUBLIC_SITE_URL: "https://staging.vendelia.fi:8443" })!.callbackUrl, null);
   assert.throws(() => boardingConfig({ ...env, VISMA_BOARDING_CALLBACK_SECRET: "with spaces and !" }), /CALLBACK_SECRET/);

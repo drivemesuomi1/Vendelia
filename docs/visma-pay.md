@@ -6,6 +6,24 @@ keeps Vendelia's commission. Vendelia never holds the customer's money.
 
 API reference: <https://www.vismapay.com/docs/web_payments/?page=full-api-reference> (interface `wm3.2`).
 
+## Going live (status 12/2026)
+
+Visma Pay approved Vendelia's channel application. The live channel is **42650**.
+
+| Step | Who | Status |
+|---|---|---|
+| Live merchant account (merchant portal, login with Visma Connect at www.vismapay.com) | Visma Pay | Done |
+| Partner Portal account (partner.vismapay.com, login info@vendelia.fi) | Visma Pay | Done. Change the temporary password |
+| Live keys in production: the channel's own api key and private key (merchant portal → *Sub-merchants*) | Vendelia | To do |
+| Commission levels: send the levels you want (euros, % or both) to Visma Pay; they create them and give the codes | Vendelia → Visma Pay | To do. `VISMA_PAY_COMMISSION_LEVEL` = the default code |
+| Terms with *Maksupalvelutarjoaja* and *Maksutavat* sections, findable before purchase | Vendelia | Done (`/terms`, linked from checkout and footer) |
+| First business attached to the channel (Partner Portal or Boarding API: price package **Express-0**, channel ID **42650**) | Vendelia + the business | To do |
+| Tell Visma Pay that the terms are added and the payment service is installed | Vendelia | After the steps above |
+| Visma Pay checks the site, then activates settlements and card payments | Visma Pay | After the notice |
+
+Until Visma Pay has activated the channel, card payments and settlements are not on. Remove any test sub-merchant ID
+(e.g. `49210`, VENDELIA TEST) from businesses before production uses the live keys: the live channel rejects it.
+
 ## How it works
 
 ```
@@ -92,10 +110,10 @@ before the service closes.
 | `VISMA_PAY_COMMISSION_LEVEL` | Default commission level code (merchant portal → *Settings*; the test channel has a 0 snt + 0 % level) |
 | `VISMA_PAY_VERSION` | `wm3.2` (default: one payment may contain several businesses) or `wp3.2` (one business per payment, shown to the customer as the seller) |
 | `VISMA_PAY_CALLBACK_URL` | Optional public origin for return/notify and the boarding callback, default `PUBLIC_SITE_URL`. Notify only reaches port 443/80 |
-| `VISMA_BOARDING_PRICE_PACKAGE` | Turns the Boarding API on. The price package code agreed with Visma Pay (`power` or `express`) |
+| `VISMA_BOARDING_PRICE_PACKAGE` | Turns the Boarding API on. Visma Pay's instruction for Vendelia's businesses: `Express-0` |
 | `VISMA_BOARDING_CALLBACK_SECRET` | 16–64 letters/digits, made up by us (e.g. `openssl rand -hex 32`). Signs the status callbacks |
 | `VISMA_BOARDING_PARTNER_CODE` | Partner code, if Visma Pay gives one |
-| `VISMA_BOARDING_CHANNEL_ID` / `VISMA_BOARDING_CHANNEL_NAME` | Vendelia's channel ID (and name, default "Vendelia"), prefilled so the business joins the Vendelia channel |
+| `VISMA_BOARDING_CHANNEL_ID` / `VISMA_BOARDING_CHANNEL_NAME` | Vendelia's channel ID, default `42650` (the live channel), and name, default "Vendelia". Without the right ID the business is not attached to the channel |
 
 Apply `backend/sql/migrations/012_visma_pay.sql` **before** deploying this code (`npm run db:migrate -w backend`).
 The admin business pages and refunds read the new columns.

@@ -229,6 +229,10 @@ export function CheckoutForm({ paymentResult }: { paymentResult?: "failed" | "er
               </span>
             </label>
             {err("acceptTerms") && <span className="err-msg"><Icon name="xc" />{err("acceptTerms")}</span>}
+            {/* Outside the label, so opening the terms never ticks the box. Visma Pay requires them to be findable before paying. */}
+            <p className="hint" style={{ marginTop: -4 }}>
+              <Link className="row-link" href={`/${locale}/terms`} target="_blank" rel="noopener">{t("checkout.readTerms")}</Link>
+            </p>
             <label className="check">
               <input type="checkbox" checked={form.newsletter} onChange={(e) => set("newsletter", e.target.checked)} />
               <span>{t("checkout.newsletter")} <span className="muted">{t("common.optional")}</span></span>

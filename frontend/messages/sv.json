@@ -221,7 +221,8 @@
     "thanksOrder": "Tack för din beställning!",
     "confirmingPayment": "Din betalning bekräftas…",
     "confirmingHint": "Det brukar ta några sekunder. Presentkorten skickas till din e-post så snart betalningen är bekräftad (beställning {number}).",
-    "tryAgain": "Försök igen"
+    "tryAgain": "Försök igen",
+    "readTerms": "Läs användarvillkoren, även betalningssätt och betaltjänstleverantör (öppnas i en ny flik)"
   },
   "vouchers": {
     "signedInAs": "Inloggad: {email}",
@@ -1257,7 +1258,8 @@
       "refreshed": "Status uppdaterad från Visma Pay",
       "remind": "Skicka underskriftsmejlet igen",
       "reminded": "Underskriftsmejlet skickades igen",
-      "manual": "Ange status manuellt (Partner Portal)"
+      "manual": "Ange status manuellt (Partner Portal)",
+      "manualHint": "Ansökningar i Partner Portal (partner.vismapay.com): välj prispaketet Express-0 och kanal-ID 42650, annars kopplas företaget inte till Vendelias kanal. Registrera sedan status och underhandlar-ID här."
     }
   },
   "errors": {

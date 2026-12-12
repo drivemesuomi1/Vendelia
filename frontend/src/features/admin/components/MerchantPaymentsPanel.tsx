@@ -44,7 +44,8 @@ export function MerchantPaymentsPanel({ merchant, onSaved }: { merchant: AdminMe
       setBusy(null);
     }
   }
-  const canStart = !p.applicationId || ["not_started", "signature_cancelled", "rejected"].includes(p.applicationStatus);
+  // Only for a business with no live application: a second one would duplicate it at Visma Pay.
+  const canStart = !p.ready && ["not_started", "signature_cancelled", "rejected"].includes(p.applicationStatus);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -113,6 +114,7 @@ export function MerchantPaymentsPanel({ merchant, onSaved }: { merchant: AdminMe
       <details style={{ padding: "0 var(--s2) var(--s2)" }}>
         <summary className="small">{t("admin.pay.manual")}</summary>
       <form className="stack" onSubmit={submit} style={{ paddingTop: "var(--s1)" }} noValidate>
+        <p className="hint">{t("admin.pay.manualHint")}</p>
         <Field id="pay-status" label={t("admin.pay.status")}>
           <select id="pay-status" className="select" value={form.applicationStatus}
             onChange={(e) => set("applicationStatus", e.target.value as VismaApplicationStatus)}>

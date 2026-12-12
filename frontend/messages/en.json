@@ -221,7 +221,8 @@
     "thanksOrder": "Thank you for your order!",
     "confirmingPayment": "Confirming your payment…",
     "confirmingHint": "This usually takes a few seconds. Your vouchers will be emailed as soon as the payment is confirmed (order {number}).",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "readTerms": "Read the terms of use, including payment methods and the payment service provider (opens in a new tab)"
   },
   "vouchers": {
     "signedInAs": "Signed in as {email}",
@@ -1257,7 +1258,8 @@
       "refreshed": "Status updated from Visma Pay",
       "remind": "Resend signing email",
       "reminded": "Signing email sent again",
-      "manual": "Set status by hand (Partner Portal)"
+      "manual": "Set status by hand (Partner Portal)",
+      "manualHint": "Applications made in the Partner Portal (partner.vismapay.com): choose the price package Express-0 and channel ID 42650, otherwise the business is not attached to Vendelia's channel. Then record the status and sub-merchant ID here."
     }
   },
   "errors": {

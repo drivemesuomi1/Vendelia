@@ -117,13 +117,14 @@ export function boardingConfig(env: NodeJS.ProcessEnv = process.env): VismaBoard
   if (!/^[a-zA-Z\d]{16,64}$/.test(callbackSecret)) throw new Error("VISMA_BOARDING_CALLBACK_SECRET must be 16-64 letters or digits");
   const partnerCode = env.VISMA_BOARDING_PARTNER_CODE?.trim() || null;
   if (partnerCode && !/^[a-zA-Z\d_-]+$/.test(partnerCode)) throw new Error("Invalid VISMA_BOARDING_PARTNER_CODE");
-  const channel = env.VISMA_BOARDING_CHANNEL_ID?.trim();
+  // Vendelia's live payment channel (Visma Pay, 12/2026). Applications without it are not attached to the channel.
+  const channel = env.VISMA_BOARDING_CHANNEL_ID?.trim() || "42650";
   if (channel && !/^\d{1,9}$/.test(channel)) throw new Error("Invalid VISMA_BOARDING_CHANNEL_ID");
   const site = (env.VISMA_PAY_CALLBACK_URL?.trim() || env.PUBLIC_SITE_URL?.trim() || "https://www.vendelia.fi").replace(/\/+$/, "");
   const callback = `${site}/api/payments/visma/boarding`;
   return {
     pricePackage, partnerCode, callbackSecret,
-    channelId: channel ? Number(channel) : null,
+    channelId: Number(channel),
     channelName: env.VISMA_BOARDING_CHANNEL_NAME?.trim() || "Vendelia",
     callbackUrl: /^https:\/\/[^/:]+\//.test(callback) && !/^https:\/\/(localhost|127\.)/.test(callback) ? callback : null,
     apiBaseUrl: (env.VISMA_BOARDING_API_URL?.trim() || "https://boarding.vismapay.com/boardings").replace(/\/+$/, ""),

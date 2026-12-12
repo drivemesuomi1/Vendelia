@@ -221,7 +221,8 @@
     "thanksOrder": "Kiitos tilauksestasi!",
     "confirmingPayment": "Vahvistetaan maksuasi…",
     "confirmingHint": "Tämä kestää yleensä muutaman sekunnin. Lahjakortit lähetetään sähköpostiisi heti, kun maksu on vahvistettu (tilaus {number}).",
-    "tryAgain": "Yritä uudelleen"
+    "tryAgain": "Yritä uudelleen",
+    "readTerms": "Lue käyttöehdot, myös maksutavat ja maksupalvelutarjoaja (avautuu uuteen välilehteen)"
   },
   "vouchers": {
     "signedInAs": "Kirjautuneena: {email}",
@@ -1257,7 +1258,8 @@
       "refreshed": "Tila päivitetty Visma Paysta",
       "remind": "Lähetä allekirjoitusviesti uudelleen",
       "reminded": "Allekirjoitusviesti lähetetty uudelleen",
-      "manual": "Aseta tila käsin (Partner Portal)"
+      "manual": "Aseta tila käsin (Partner Portal)",
+      "manualHint": "Partner Portalissa (partner.vismapay.com) tehdyt hakemukset: valitse hintapaketiksi Express-0 ja kanavan ID:ksi 42650, muuten yritystä ei liitetä Vendelian kanavaan. Kirjaa sen jälkeen tila ja alikauppiastunnus tähän."
     }
   },
   "errors": {
