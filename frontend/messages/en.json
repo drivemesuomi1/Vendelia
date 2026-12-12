@@ -940,7 +940,7 @@
       "lastRedeemed": "Last redemption",
       "vouchers": "Vouchers",
       "includeTest": "Include test orders",
-      "rates": "Commission {commission}, VAT on commission {vat}",
+      "rates": "Default commission {commission}, VAT on commission {vat}. Each sale is counted at the rate it was sold at.",
       "salesRule": "Sales are vouchers on paid orders, by purchase date; refunded vouchers are left out.",
       "refundedNote": "{n} refunded vouchers ({amount}) are not counted as sales.",
       "noPayouts": "No vouchers sold yet.",
@@ -1234,7 +1234,7 @@
       "subMerchantId": "Sub-merchant ID",
       "subMerchantHint": "From the Visma Pay merchant portal: Settings → Payment Channel Merchants.",
       "commissionLevel": "Commission level (cp)",
-      "commissionHint": "Leave empty to use the default level. Visma Pay creates new levels on request.",
+      "commissionHint": "Leave empty: the level is picked from the business's commission and the deal's VAT rate. A code entered here is used for all of its deals.",
       "applicationId": "Application ID",
       "updated": "Status changed {date}",
       "inactive": "This business isn't active, so customers can't pay for its deals.",
@@ -1260,6 +1260,18 @@
       "reminded": "Signing email sent again",
       "manual": "Set status by hand (Partner Portal)",
       "manualHint": "Applications made in the Partner Portal (partner.vismapay.com): choose the price package Express-0 and channel ID 42650, otherwise the business is not attached to Vendelia's channel. Then record the status and sub-merchant ID here."
+    },
+    "comm": {
+      "intro": "Each business can have its own commission, charged on the VAT-exclusive price. Leave the field empty to use the default, {rate}.",
+      "business": "Business",
+      "rate": "Commission",
+      "levels": "Visma Pay levels",
+      "noDeals": "No live deals",
+      "level": "VAT {vat}: {gross} of the customer's price",
+      "ok": "Level set",
+      "missing": "Level missing",
+      "rateFor": "Commission for {name} (%)",
+      "levelsHint": "Visma Pay needs its own level for each commission and VAT rate. Where a level is missing, customers can't pay for those deals. Ask Visma Pay to create it, then add its code to VISMA_PAY_COMMISSION_LEVELS on the server."
     }
   },
   "errors": {

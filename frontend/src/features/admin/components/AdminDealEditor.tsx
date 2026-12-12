@@ -37,6 +37,7 @@ export function AdminDealEditor({ deal, fromBusiness }: { deal: AdminDealDTO; fr
         dealId={deal.id}
         initial={deal.input}
         admin={{
+          commissionBps: deal.merchantCommissionBps,
           save: (input) => adminUpdateDeal(deal.id, input),
           upload: async (file) => (await uploadImage(file, `/api/admin/deals/${deal.id}/uploads`)).url,
           doneHref: reviewHref,

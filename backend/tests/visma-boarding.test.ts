@@ -101,7 +101,7 @@ it("starts a business's application, follows its status and switches payments on
   await sql.unsafe(await fixture("../sql/seed-catalogue.sql"));
   for (const file of ["001_orders_vouchers.sql", "002_profiles.sql", "003_auth_sessions.sql", "004_merchant_contact_and_classification.sql",
     "005_merchant_members.sql", "006_merchant_account_provisioning.sql", "007_deal_review.sql", "008_order_customers.sql",
-    "009_voucher_redemption_actor.sql", "010_shared_business_ids.sql", "011_refund_requests.sql", "012_visma_pay.sql"]) {
+    "009_voucher_redemption_actor.sql", "010_shared_business_ids.sql", "011_refund_requests.sql", "012_visma_pay.sql", "013_business_commission.sql"]) {
     await sql.begin(async (tx) => { await tx.unsafe("SET LOCAL client_min_messages = warning;\n" + await fixture(`../sql/migrations/${file}`)); });
   }
   const adminId = "00000000-0000-4000-8000-000000000001";

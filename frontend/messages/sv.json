@@ -940,7 +940,7 @@
       "lastRedeemed": "Senaste inlösen",
       "vouchers": "Presentkort",
       "includeTest": "Visa även testbeställningar",
-      "rates": "Provision {commission}, moms på provision {vat}",
+      "rates": "Standardprovision {commission}, moms på provision {vat}. Varje försäljning räknas med provisionen vid köptillfället.",
       "salesRule": "Försäljning är presentkort på betalda beställningar, enligt köpdatum; återbetalda presentkort räknas inte.",
       "refundedNote": "{n} återbetalda presentkort ({amount}) räknas inte som försäljning.",
       "noPayouts": "Inga presentkort sålda ännu.",
@@ -1234,7 +1234,7 @@
       "subMerchantId": "Underhandlar-ID",
       "subMerchantHint": "Från Visma Pays handlarportal: Inställningar → Betalkanalens handlare.",
       "commissionLevel": "Provisionsnivå (cp)",
-      "commissionHint": "Lämna tomt för att använda standardnivån. Visma Pay skapar nya nivåer på begäran.",
+      "commissionHint": "Lämna tomt: nivån väljs utifrån företagets provision och erbjudandets momssats. En kod som anges här används för alla företagets erbjudanden.",
       "applicationId": "Ansökans ID",
       "updated": "Status ändrades {date}",
       "inactive": "Företaget är inte aktivt, så kunderna kan inte betala för dess erbjudanden.",
@@ -1260,6 +1260,18 @@
       "reminded": "Underskriftsmejlet skickades igen",
       "manual": "Ange status manuellt (Partner Portal)",
       "manualHint": "Ansökningar i Partner Portal (partner.vismapay.com): välj prispaketet Express-0 och kanal-ID 42650, annars kopplas företaget inte till Vendelias kanal. Registrera sedan status och underhandlar-ID här."
+    },
+    "comm": {
+      "intro": "Varje företag kan ha sin egen provision, som beräknas på priset exklusive moms. Lämna fältet tomt för att använda standardprovisionen {rate}.",
+      "business": "Företag",
+      "rate": "Provision",
+      "levels": "Provisionsnivåer hos Visma Pay",
+      "noDeals": "Inga publicerade erbjudanden",
+      "level": "Moms {vat}: {gross} av kundens pris",
+      "ok": "Nivå angiven",
+      "missing": "Nivå saknas",
+      "rateFor": "Provision för {name} (%)",
+      "levelsHint": "Visma Pay behöver en egen nivå för varje provision och momssats. Om en nivå saknas kan kunderna inte betala för de erbjudandena. Be Visma Pay skapa nivån och lägg till dess kod i VISMA_PAY_COMMISSION_LEVELS på servern."
     }
   },
   "errors": {

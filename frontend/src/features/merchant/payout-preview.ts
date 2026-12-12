@@ -23,7 +23,7 @@ export function examplePayoutPreview(commissionBps = 1500, commissionVatBps = 25
     rows: examples.map((e, i) => ({
       code: e.code, title: { fi: e.fi, sv: e.sv, en: e.en }, optionLabel: { fi: e.option, sv: e.option, en: e.option },
       orderNumber: `EXAMPLE-ORDER-${i + 1}`, dealSlug: '', redeemedAt: e.date, issuedAt: '2026-10-20T09:00:00Z',
-      test: true, vatBps: 2550, ...splitPrice(e.gross, 2550, commissionBps, commissionVatBps),
+      test: true, vatBps: 2550, commissionBps, commissionVatBps, ...splitPrice(e.gross, 2550, commissionBps, commissionVatBps),
     })),
   };
 }

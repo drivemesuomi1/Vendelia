@@ -92,7 +92,7 @@ export function buildApp(database: Sql, options: {
   const boardingSettings = options.boarding !== undefined ? null : boardingConfig();
   const boarding = new BoardingService(database, merchantService,
     options.boarding !== undefined ? options.boarding : boardingSettings ? new VismaBoardingClient(boardingSettings) : null);
-  app.register(merchantRoutes, { service: merchantService, auth: authService, boarding });
+  app.register(merchantRoutes, { service: merchantService, auth: authService, boarding, policy: config, visma });
   app.register(dealRoutes, { repository: new DealRepository(database), auth: authService, origins: authSettings.origins,
     images: options.dealImages ?? new SupabaseDealImageStorage() });
   // Reset links point at authSettings.siteUrl: the public site in production, the local frontend in development.

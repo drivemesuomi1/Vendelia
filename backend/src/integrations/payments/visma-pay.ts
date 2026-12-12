@@ -14,8 +14,10 @@ export interface VismaPayConfig {
   privateKey: string;
   /** wm3.2: one payment may hold products of several businesses. wp3.2: one business per payment. */
   version: "wm3.2" | "wp3.2";
-  /** Commission level code used when a business has none of its own (Merchant Portal → Settings). */
+  /** Level code of the platform's default rate at the standard VAT rate (Merchant Portal → Settings). */
   defaultCommissionLevel: string;
+  /** Level code per "commissionBps:vatBps" of the sale, e.g. { "2000:1350": "PRO-42650-3" }. */
+  commissionLevels: Record<string, string>;
   /** Public origin Visma Pay calls back (return_url / notify_url). Must use the default port 443/80. */
   callbackBaseUrl: string;
   /** API base, overridable for tests. */
@@ -58,6 +60,7 @@ export class VismaPayClient {
 
   get version() { return this.config.version; }
   get defaultCommissionLevel() { return this.config.defaultCommissionLevel; }
+  get commissionLevels() { return this.config.commissionLevels; }
 
   /** HMAC-SHA256 of the '|'-joined values with the private key, uppercase hex. */
   authcode(...parts: (string | number)[]) {

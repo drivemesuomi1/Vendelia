@@ -127,7 +127,7 @@ export interface SessionUserDTO {
   email: string;
   name: string;
   role: Role;
-  merchant: { id: string; name: string; companyName: string; businessId: string; status: string } | null;
+  merchant: { id: string; name: string; companyName: string; businessId: string; status: string; /** Own commission; null uses the platform rate. */ commissionBps?: number | null } | null;
 }
 
 export interface CreateOrderResponse {
@@ -277,6 +277,9 @@ export interface MerchantPayoutEntryDTO extends SplitDTO {
   issuedAt: string;
   test: boolean;
   vatBps: number;
+  /** Rates this voucher was sold at. */
+  commissionBps: number;
+  commissionVatBps: number;
 }
 
 export interface MerchantPayoutPreviewDTO {

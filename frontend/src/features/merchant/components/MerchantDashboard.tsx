@@ -103,7 +103,7 @@ export function MerchantDashboard({ merchant, deals }: { merchant: Merchant; dea
         <ul className="deal-cards">
           {deals.map(deal => {
             const payout = deal.fromPriceCents !== null
-              ? splitPrice(deal.fromPriceCents, deal.vatBps, meta.commissionBps, meta.commissionVatBps).payoutCents : null;
+              ? splitPrice(deal.fromPriceCents, deal.vatBps, merchant.commissionBps ?? meta.commissionBps, meta.commissionVatBps).payoutCents : null;
             const live = deal.status === 'live' && merchant.status === 'active';
             return (
               <li key={deal.id} className={`deal-card is-${deal.status}`}>

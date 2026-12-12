@@ -940,7 +940,7 @@
       "lastRedeemed": "Viimeisin käyttö",
       "vouchers": "Lahjakortit",
       "includeTest": "Näytä myös testitilaukset",
-      "rates": "Provisio {commission}, provision ALV {vat}",
+      "rates": "Oletusprovisio {commission}, provision ALV {vat}. Jokainen myynti lasketaan myyntihetken provisiolla.",
       "salesRule": "Myynti on maksettujen tilausten lahjakortit ostopäivän mukaan; hyvitetyt lahjakortit eivät ole mukana.",
       "refundedNote": "{n} hyvitettyä lahjakorttia ({amount}) ei lasketa myynniksi.",
       "noPayouts": "Lahjakortteja ei ole vielä myyty.",
@@ -1234,7 +1234,7 @@
       "subMerchantId": "Alikauppiastunnus",
       "subMerchantHint": "Visma Payn kauppiaspalvelusta: Asetukset → Maksukanavan kauppiaat.",
       "commissionLevel": "Provisiotaso (cp)",
-      "commissionHint": "Jätä tyhjäksi, niin käytetään oletustasoa. Visma Pay luo uusia tasoja pyynnöstä.",
+      "commissionHint": "Jätä tyhjäksi: taso valitaan yrityksen provision ja tarjouksen ALV-kannan mukaan. Tähän kirjattua tunnusta käytetään kaikkiin yrityksen tarjouksiin.",
       "applicationId": "Hakemuksen tunnus",
       "updated": "Tila muuttui {date}",
       "inactive": "Yritys ei ole aktiivinen, joten asiakkaat eivät voi maksaa sen tarjouksia.",
@@ -1260,6 +1260,18 @@
       "reminded": "Allekirjoitusviesti lähetetty uudelleen",
       "manual": "Aseta tila käsin (Partner Portal)",
       "manualHint": "Partner Portalissa (partner.vismapay.com) tehdyt hakemukset: valitse hintapaketiksi Express-0 ja kanavan ID:ksi 42650, muuten yritystä ei liitetä Vendelian kanavaan. Kirjaa sen jälkeen tila ja alikauppiastunnus tähän."
+    },
+    "comm": {
+      "intro": "Jokaisella yrityksellä voi olla oma provisio, joka lasketaan arvonlisäverottomasta hinnasta. Jätä kenttä tyhjäksi, niin käytetään oletusta {rate}.",
+      "business": "Yritys",
+      "rate": "Provisio",
+      "levels": "Visma Pay -provisiotasot",
+      "noDeals": "Ei julkaistuja tarjouksia",
+      "level": "ALV {vat}: {gross} asiakkaan maksamasta hinnasta",
+      "ok": "Taso asetettu",
+      "missing": "Taso puuttuu",
+      "rateFor": "Yrityksen {name} provisio (%)",
+      "levelsHint": "Visma Pay tarvitsee oman tason jokaiselle provisiolle ja ALV-kannalle. Jos taso puuttuu, asiakkaat eivät voi maksaa kyseisiä tarjouksia. Pyydä Visma Payta luomaan taso ja lisää sen tunnus palvelimen asetukseen VISMA_PAY_COMMISSION_LEVELS."
     }
   },
   "errors": {

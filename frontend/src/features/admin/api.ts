@@ -1,6 +1,6 @@
 "use client";
 
-import type { AdminMerchantCreateInput, AdminMerchantDTO, AdminMerchantPaymentsInput, AdminVoucherDTO, DealInput, Locale, MerchantStatus } from "@vendelia/shared";
+import type { AdminCommissionDTO, AdminMerchantCreateInput, AdminMerchantDTO, AdminMerchantPaymentsInput, AdminVoucherDTO, DealInput, Locale, MerchantStatus } from "@vendelia/shared";
 import { api } from "@/lib/api-client";
 
 /** Admin edit of any business's deal; the deal keeps its status. */
@@ -11,7 +11,8 @@ export const setMerchantPayments = (id: string, input: AdminMerchantPaymentsInpu
 export const startBoarding = (id: string, locale: Locale) => api<{ merchant: AdminMerchantDTO }>(`/api/admin/merchants/${id}/boarding`, { body: {}, locale });
 export const refreshBoarding = (id: string) => api<{ merchant: AdminMerchantDTO }>(`/api/admin/merchants/${id}/boarding/refresh`, { body: {} });
 export const remindBoarding = (id: string) => api<{ ok: true }>(`/api/admin/merchants/${id}/boarding/remind`, { body: {} });
-export const setCommission = (rateBps: number) => api<{ rateBps: number }>("/api/admin/settings/commission", { method: "PUT", body: { rateBps } });
+/** New purchases only; null returns the business to the platform rate. */
+export const setMerchantCommission = (id: string, commissionBps: number | null) => api<AdminCommissionDTO>(`/api/admin/merchants/${id}/commission`, { method: "PUT", body: { commissionBps } });
 export const supportRefund = (code: string) => api<{ voucher: AdminVoucherDTO }>("/api/admin/refunds", { body: { code } });
 export const createMerchant = (input: AdminMerchantCreateInput, locale?: Locale) =>
   api<{ merchant: AdminMerchantDTO; login?: { email: string; passwordSet: boolean; emailed?: boolean } }>("/api/admin/merchants", { body: input, locale });

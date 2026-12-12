@@ -78,10 +78,12 @@ export function DealForm({
   onPreview?: () => void;
   onInvalid?: () => void;
   formId?: string;
-  admin?: { save: (input: DealInput) => Promise<unknown>; upload: (file: File) => Promise<string>; doneHref: string };
+  admin?: { save: (input: DealInput) => Promise<unknown>; upload: (file: File) => Promise<string>; doneHref: string; commissionBps: number | null };
 }) {
   const { t, locale } = useI18n();
-  const { meta } = useAppData();
+  const { meta, user } = useAppData();
+  // The business's own commission: from the deal's business for an admin, otherwise from the signed-in business.
+  const commissionBps = (admin ? admin.commissionBps : user?.merchant?.commissionBps) ?? meta.commissionBps;
   const router = useRouter();
   const toast = useToast();
   const src = initial;
@@ -127,7 +129,7 @@ export function DealForm({
   // Same rule as the backend: commission on the VAT-exclusive price, VAT on the commission.
   const splitOf = (price: string): SplitDTO | null => {
     const cents = toCents(price);
-    return Number.isFinite(cents) && cents > 0 ? splitPrice(cents, f.vatBps, meta.commissionBps, meta.commissionVatBps) : null;
+    return Number.isFinite(cents) && cents > 0 ? splitPrice(cents, f.vatBps, commissionBps, meta.commissionVatBps) : null;
   };
   const shown = rows.find((r) => r.option.key === focusKey) ?? rows[0];
   const split = shown ? splitOf(shown.option.price) : null;
@@ -250,7 +252,7 @@ export function DealForm({
             <L k="grossCents" label={t("business.customerPays")} />
             <L k="saleVatCents" label={t("business.saleVat", { rate: formatPct(f.vatBps, locale) })} cls="muted" />
             <L k="netCents" label={t("business.commissionBase")} cls="muted" />
-            <L k="commissionCents" label={t("business.commission", { rate: formatPct(meta.commissionBps, locale) })} />
+            <L k="commissionCents" label={t("business.commission", { rate: formatPct(commissionBps, locale) })} />
             <L k="commissionVatCents" label={t("business.commissionVat", { rate: formatPct(meta.commissionVatBps, locale) })} />
             <L k="payoutCents" label={t("business.yourPayout")} cls="total" />
             <p className="hint" style={{ marginTop: 8 }}>
@@ -281,7 +283,7 @@ export function DealForm({
           <p className="payout-head"><span /><span>{t("business.customerPays")}</span><span>{t("business.yourPayout")}</span></p>
         </div>
       )}
-      <p className="hint">{t("business.commissionNote", { rate: formatPct(meta.commissionBps, locale) })}</p>
+      <p className="hint">{t("business.commissionNote", { rate: formatPct(commissionBps, locale) })}</p>
     </aside>
   );
 

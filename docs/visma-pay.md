@@ -100,6 +100,18 @@ When a business leaves Vendelia, tell Visma Pay so it can be removed from the ch
 (Vendelia) for each connected business's monthly fee. The notice period is one month, and refunds must be made
 before the service closes.
 
+## Commission per business
+
+Each business can have its own commission (Admin → Commission, `merchants.commission_bps`; empty = `COMMISSION_BPS`).
+It is charged on the VAT-exclusive price, plus VAT on the commission. Visma Pay's percentage is assumed to apply to the
+price the customer pays, so each rate needs one level per VAT rate: `commission × (1 + 25.5 %) / (1 + service VAT)`,
+e.g. 20 % is 20.00 % at 25.5 % VAT and 22.11 % at 13.5 % VAT. Admin → Commission shows the percentage to ask for and which
+levels are missing. A sale without a level is refused at checkout. A code typed in a business's Visma Pay panel is used for
+all of its deals. Every sale stores its rates (`order_items.commission_bps`, `commission_vat_bps`), so a new rate applies
+to new purchases only. Visma Pay may round a commission differently by a cent.
+
+Apply `backend/sql/migrations/013_business_commission.sql` **before** deploying: business sign-in reads the new column.
+
 ## Configuration
 
 | Variable | Value |
@@ -108,6 +120,7 @@ before the service closes.
 | `VISMA_PAY_API_KEY` | The **channel's own sub-merchant** api key (merchant portal → *Sub-merchants*) |
 | `VISMA_PAY_PRIVATE_KEY` | The **channel's own sub-merchant** private key. Server only, never commit it |
 | `VISMA_PAY_COMMISSION_LEVEL` | Default commission level code (merchant portal → *Settings*; the test channel has a 0 snt + 0 % level) |
+| `VISMA_PAY_COMMISSION_LEVELS` | Level codes for all other rates: `commission %/VAT %=code`, comma separated, e.g. `20/25.5=PRO-42650-2,20/13.5=PRO-42650-3` |
 | `VISMA_PAY_VERSION` | `wm3.2` (default: one payment may contain several businesses) or `wp3.2` (one business per payment, shown to the customer as the seller) |
 | `VISMA_PAY_CALLBACK_URL` | Optional public origin for return/notify and the boarding callback, default `PUBLIC_SITE_URL`. Notify only reaches port 443/80 |
 | `VISMA_BOARDING_PRICE_PACKAGE` | Turns the Boarding API on. Visma Pay's instruction for Vendelia's businesses: `Express-0` |

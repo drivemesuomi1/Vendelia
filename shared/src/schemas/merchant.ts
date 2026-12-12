@@ -53,6 +53,23 @@ export const adminMerchantPaymentsSchema = z.object({
 });
 export type AdminMerchantPaymentsInput = z.infer<typeof adminMerchantPaymentsSchema>;
 
+/** A business's own commission in basis points of the VAT-exclusive price; null returns it to the platform rate. */
+export const merchantCommissionSchema = z.object({ commissionBps: z.number().int().min(0).max(5000).nullable() }).strict();
+
+export interface AdminCommissionDTO {
+  defaultBps: number;
+  commissionVatBps: number;
+  /** Whether real payments are on, so Visma Pay levels matter. */
+  vismaEnabled: boolean;
+  businesses: {
+    id: string; name: string; status: MerchantStatus;
+    /** Own rate; null uses the platform rate. */
+    commissionBps: number | null;
+    /** Per VAT rate of its live deals: the share of the customer's price Visma Pay must withhold, and whether a level exists. */
+    levels: { vatBps: number; grossBps: number; configured: boolean }[];
+  }[];
+}
+
 /** A business's Visma Pay setup, as admins see it. */
 export interface MerchantPaymentsDTO {
   applicationStatus: VismaApplicationStatus;
@@ -130,6 +147,8 @@ export interface AdminDealDTO extends DealRecordDTO {
   merchantId: string;
   merchantName: string;
   merchantStatus: MerchantStatus;
+  /** The business's own commission; null uses the platform rate. */
+  merchantCommissionBps: number | null;
 }
 
 /** Photo upload from the business portal: base64 bytes of an image already resized in the browser. */

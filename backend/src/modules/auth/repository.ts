@@ -37,7 +37,8 @@ export class AuthRepository implements AccountRepository {
     // Admin/customer login does not depend on this new table. Only merchant profiles need a link.
     if (user.role !== 'merchant') return user;
     const [merchant] = await this.sql`
-      SELECT m.id, m.display_name AS name, m.company_name AS "companyName", m.business_id AS "businessId", m.status
+      SELECT m.id, m.display_name AS name, m.company_name AS "companyName", m.business_id AS "businessId", m.status,
+        m.commission_bps AS "commissionBps"
       FROM public.merchant_members mm JOIN public.merchants m ON m.id = mm.merchant_id
       WHERE mm.user_id = ${user.id} AND mm.is_active AND m.status IN ('active', 'pending')`;
     return merchant ? { ...user, merchant: merchant as SessionUserDTO['merchant'] } : null;

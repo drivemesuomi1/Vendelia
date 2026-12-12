@@ -4,15 +4,15 @@ import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { adminMerchantPaymentsSchema } from "@vendelia/shared";
 import { buildApp } from "../src/app.js";
-import { orderConfig, vismaConfig } from "../src/config.js";
+import { commissionLevels, orderConfig, vismaConfig } from "../src/config.js";
 import { selectedMethods, vismaAuthcode, VismaPayClient, type VismaPayConfig } from "../src/integrations/payments/visma-pay.js";
-import { vismaProduct } from "../src/modules/orders/service.js";
+import { commissionLevel, vismaProduct } from "../src/modules/orders/service.js";
 import { hashSession } from "../src/modules/auth/service.js";
 import type { Mailer } from "../src/modules/vouchers/mailer.js";
 
 const config: VismaPayConfig = {
   apiKey: "channel-api-key", privateKey: "xad3b23s2a0d0328b4ea08yd95", version: "wm3.2",
-  defaultCommissionLevel: "CP-DEFAULT", callbackBaseUrl: "https://www.vendelia.fi", apiBaseUrl: "https://visma.test/pbwapi",
+  defaultCommissionLevel: "CP-DEFAULT", commissionLevels: { "2000:2550": "CP-20" }, callbackBaseUrl: "https://www.vendelia.fi", apiBaseUrl: "https://visma.test/pbwapi",
 };
 
 /**
@@ -97,6 +97,22 @@ it("maps the checkout's payment choice to Visma Pay methods", () => {
   assert.deepEqual(selectedMethods("card"), ["creditcards"]);
 });
 
+it("picks the Visma Pay level by the business's commission and the deal's VAT rate, and never guesses", () => {
+  const levels = commissionLevels(" 20/25.5=PRO-2, 20/13.5=PRO-3,12.5/25.5=PRO-4 ");
+  assert.deepEqual(levels, { "2000:2550": "PRO-2", "2000:1350": "PRO-3", "1250:2550": "PRO-4" });
+  assert.deepEqual(commissionLevels(undefined), {});
+  for (const bad of ["20=PRO-2", "20/25.5", "20%/25.5=PRO-2", "20/25.5=PRO-2,20/25.5=PRO-3"]) assert.throws(() => commissionLevels(bad), /VISMA_PAY_COMMISSION_LEVELS/);
+  const visma = { commissionLevels: levels, defaultCommissionLevel: "PRO-1" };
+  const policy = { commissionBps: 1500, commissionVatBps: 2550 };
+  const pick = (bps: number, vat: number, cp: string | null = null) => commissionLevel(visma, policy, { cp, commission_bps: bps }, vat);
+  assert.equal(pick(1500, 2550), "PRO-1");
+  assert.equal(pick(1500, 1350), null, "the default level is not right for another VAT rate");
+  assert.equal(pick(2000, 2550), "PRO-2");
+  assert.equal(pick(2000, 1350), "PRO-3");
+  assert.equal(pick(1000, 2550), null);
+  assert.equal(pick(1000, 2550, "FIXED"), "FIXED");
+});
+
 it("reads Visma Pay settings only when PAYMENT_PROVIDER=visma and requires its keys", () => {
   assert.equal(vismaConfig({}, "https://www.vendelia.fi"), null);
   assert.equal(orderConfig({}).visma, null);
@@ -147,7 +163,7 @@ it("takes a channel payment, issues vouchers once, handles failures and refunds 
   await sql.unsafe(await fixture("../sql/seed-catalogue.sql"));
   for (const file of ["001_orders_vouchers.sql", "002_profiles.sql", "003_auth_sessions.sql", "004_merchant_contact_and_classification.sql",
     "005_merchant_members.sql", "006_merchant_account_provisioning.sql", "007_deal_review.sql", "008_order_customers.sql",
-    "009_voucher_redemption_actor.sql", "010_shared_business_ids.sql", "011_refund_requests.sql", "012_visma_pay.sql", "012_visma_pay.sql"]) {
+    "009_voucher_redemption_actor.sql", "010_shared_business_ids.sql", "011_refund_requests.sql", "012_visma_pay.sql", "012_visma_pay.sql", "013_business_commission.sql"]) {
     await sql.begin(async (tx) => { await tx.unsafe("SET LOCAL client_min_messages = warning;\n" + await fixture(`../sql/migrations/${file}`)); });
   }
   const adminId = "00000000-0000-4000-8000-000000000001";
@@ -162,8 +178,8 @@ it("takes a channel payment, issues vouchers once, handles failures and refunds 
   const { client, calls } = fakeVisma({
     auth_payment: (body) => ({ result: 0, token: `tok-${String(body.order_number)}` }),
     check_payment_status: () => ({ result: statusResult, settled: 1 }),
-    get_payment: () => ({ result: 0, payment: { id: 1, amount: 0, order_number: "x", status: 4,
-      payment_products: lastProducts().map((p, i) => ({ product_id: 500 + i, id: p.id, count: p.count })) } }),
+    get_payment: (body) => ({ result: 0, payment: { id: 1, amount: 0, order_number: "x", status: 4,
+      payment_products: (calls.find((c) => c.path === "auth_payment" && c.body.order_number === body.order_number)!.body.products as { id: string; count: number }[]).map((p, i) => ({ product_id: 500 + i, id: p.id, count: p.count })) } }),
     create_refund: () => ({ result: 0, type: "instant", refund_id: 9876 }),
   });
   const lastProducts = () => (calls.filter((c) => c.path === "auth_payment").at(-1)!.body.products as { id: string; count: number }[]);
@@ -222,6 +238,28 @@ it("takes a channel payment, issues vouchers once, handles failures and refunds 
     const view = await app.inject({ method: "GET", url: `/api/orders/${body.orderId}`, headers: { "x-order-token": body.accessToken } });
     assert.equal(view.json().status, "paid");
     assert.equal(view.json().vouchers.length, 2);
+
+    // The business moves to a commission without a Visma Pay level: refused. With a level: its code and rate go on the sale.
+    const setRate = (commissionBps: number | null, cookie = adminCookie) => app.inject({ method: "PUT", url: `/api/admin/merchants/${deal!.merchant_id}/commission`, headers: { cookie }, payload: { commissionBps } });
+    assert.equal((await setRate(2000, "")).statusCode, 401);
+    assert.equal((await setRate(9000)).statusCode, 400);
+    const business = (body: { businesses: { id: string }[] }) => body.businesses.find((b) => b.id === deal!.merchant_id);
+    assert.deepEqual((business((await setRate(1800)).json()) as unknown as { levels: unknown }).levels, [{ vatBps: 2550, grossBps: 1800, configured: false }]);
+    const before = calls.length;
+    assert.equal((await order()).json().error, "merchantPaymentsPending");
+    assert.equal(calls.length, before);
+    assert.equal((await setRate(2000)).statusCode, 200);
+    const atTwenty = (await order()).json();
+    assert.equal((lastProducts() as unknown as { cp: string }[])[0]!.cp, "CP-20");
+    await callback("notify", "0", atTwenty.number, "1");
+    assert.equal((await setRate(null)).statusCode, 200);
+    const [old] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM public.order_items WHERE commission_bps = 2000 AND commission_vat_bps = 2550`;
+    assert.equal(old!.n, 1, "the sale keeps its own rate after the business changes back");
+    const finance = (await app.inject({ method: "GET", url: "/api/admin/finance", headers: { cookie: adminCookie } })).json();
+    const price = (await sql<{ p: number }[]>`SELECT unit_price_cents AS p FROM public.order_items LIMIT 1`)[0]!.p;
+    const net = Math.round(price * 10000 / 12550);
+    assert.equal(finance.days[0].commissionCents, 2 * Math.round(net * 0.15) + 2 * Math.round(net * 0.2));
+    sent.length = 1;
 
     // A refund goes to Visma Pay as one unit of that product; the voucher only changes once Visma Pay accepts.
     const [voucher] = await sql<{ code: string }[]>`SELECT code FROM public.vouchers WHERE order_id = ${body.orderId} ORDER BY code LIMIT 1`;

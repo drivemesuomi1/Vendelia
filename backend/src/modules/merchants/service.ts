@@ -1,5 +1,8 @@
-import type { AdminMerchantCreateInput, AdminMerchantPaymentsInput, Locale, MerchantStatus } from '@vendelia/shared';
+import type { AdminCommissionDTO, AdminMerchantCreateInput, AdminMerchantPaymentsInput, Locale, MerchantStatus } from '@vendelia/shared';
 import { HttpProblem } from '../../errors';
+import type { PlatformConfig } from '../../config';
+import type { VismaPayClient } from '../../integrations/payments/visma-pay';
+import { commissionLevel } from '../orders/service';
 import type { Mailer } from '../vouchers/mailer';
 import type { MerchantProvisioningService } from './provisioning';
 import { MerchantRepository } from './repository';
@@ -43,6 +46,24 @@ export class MerchantService {
   async setPayments(id: string, input: AdminMerchantPaymentsInput) {
     if (!await this.repository.setPayments(id, input)) throw new HttpProblem(404, 'not_found');
     return this.get(id);
+  }
+  async setCommission(id: string, commissionBps: number | null) {
+    if (!await this.repository.setCommission(id, commissionBps)) throw new HttpProblem(404, 'not_found');
+  }
+  /** Rates per business, and whether Visma Pay has a level for each VAT rate the business sells at. */
+  async commissions(policy: Pick<PlatformConfig, 'commissionBps' | 'commissionVatBps'>, visma: VismaPayClient | null): Promise<AdminCommissionDTO> {
+    const rows = await this.repository.commissions();
+    return {
+      defaultBps: policy.commissionBps, commissionVatBps: policy.commissionVatBps, vismaEnabled: !!visma,
+      businesses: rows.map((m) => {
+        const rate = m.commission_bps ?? policy.commissionBps;
+        return { id: m.id, name: m.name, status: m.status, commissionBps: m.commission_bps,
+          levels: [...m.vat].sort((a, b) => b - a).map((vatBps) => ({
+            vatBps, grossBps: Math.round(rate * (10000 + policy.commissionVatBps) / (10000 + vatBps)),
+            configured: !!visma && !!commissionLevel(visma, policy, { cp: m.cp, commission_bps: rate }, vatBps),
+          })) };
+      }),
+    };
   }
   async setStatus(id: string, status: MerchantStatus) {
     if (!await this.repository.setStatus(id, status)) throw new HttpProblem(404, 'not_found');

@@ -50,7 +50,7 @@ interface DealRow {
   category_id: string; city_id: string; area: { fi?: string } | null; street: string | null; zip: string | null;
   vat_bps: number; reference_price_cents: number | null; image_url: string; gallery_urls: string[] | null;
   options: { id: string; label: Option['label']; group: Option['group']; priceCents: number; referencePriceCents: number | null }[];
-  merchant_id: string; merchant_name: string; merchant_status: AdminDealDTO['merchantStatus'];
+  merchant_id: string; merchant_name: string; merchant_status: AdminDealDTO['merchantStatus']; merchant_commission_bps: number | null;
 }
 
 const empty = { fi: '', sv: '', en: '' };
@@ -80,7 +80,7 @@ export class DealRepository {
       SELECT d.id, d.slug, d.status, d.review_note, d.submitted_at, d.reviewed_at, d.created_at,
         d.title, d.description, d.restrictions, d.inclusions, d.terms, d.how_to, d.category_id, d.city_id,
         d.area, d.street, d.zip, d.vat_bps, d.reference_price_cents, d.image_url, d.gallery_urls,
-        d.merchant_id, m.display_name AS merchant_name, m.status AS merchant_status,
+        d.merchant_id, m.display_name AS merchant_name, m.status AS merchant_status, m.commission_bps AS merchant_commission_bps,
         coalesce((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'label', coalesce(o.short_label, o.label), 'group', o.group_label,
           'priceCents', o.price_cents, 'referencePriceCents', o.reference_price_cents)
           ORDER BY o.sort_order, o.id) FROM public.deal_options o WHERE o.deal_id = d.id AND o.active), '[]'::jsonb) AS options
@@ -209,14 +209,14 @@ export class DealRepository {
   async adminList(status: DealStatus | null, merchantId: string | null = null): Promise<AdminDealDTO[]> {
     const rows = await this.select(this.sql`${status ? this.sql`d.status = ${status}` : this.sql`true`}
       AND ${merchantId ? this.sql`d.merchant_id = ${merchantId}` : this.sql`true`}`);
-    return rows.map(row => ({ ...toRecord(row), merchantId: row.merchant_id, merchantName: row.merchant_name, merchantStatus: row.merchant_status }))
+    return rows.map(row => ({ ...toRecord(row), merchantId: row.merchant_id, merchantName: row.merchant_name, merchantStatus: row.merchant_status, merchantCommissionBps: row.merchant_commission_bps }))
       .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')
         || (b.submittedAt ?? b.createdAt).localeCompare(a.submittedAt ?? a.createdAt));
   }
 
   async adminGet(id: string): Promise<AdminDealDTO | null> {
     const [row] = await this.select(this.sql`d.id = ${id}`);
-    return row ? { ...toRecord(row), merchantId: row.merchant_id, merchantName: row.merchant_name, merchantStatus: row.merchant_status } : null;
+    return row ? { ...toRecord(row), merchantId: row.merchant_id, merchantName: row.merchant_name, merchantStatus: row.merchant_status, merchantCommissionBps: row.merchant_commission_bps } : null;
   }
 
   /** Approve puts a pending/rejected deal live; reject sends a pending or live deal back. Either can carry a comment for the business. */

@@ -140,6 +140,17 @@ export class MerchantRepository {
     const payments = merchantPayments(row);
     return { applicationStatus: payments.applicationStatus, ready: payments.ready, signupUrl: payments.signupUrl };
   }
+  async setCommission(id: string, commissionBps: number | null): Promise<boolean> {
+    const rows = await this.sql`UPDATE public.merchants SET commission_bps = ${commissionBps}, updated_at = now() WHERE id = ${id} RETURNING id`;
+    return rows.length > 0;
+  }
+  /** Every business with its rate, fixed Visma Pay level and the VAT rates of its live deals. */
+  async commissions() {
+    return this.sql<{ id: string; name: string; status: MerchantStatus; commission_bps: number | null; cp: string | null; vat: number[] }[]>`
+      SELECT m.id, m.display_name AS name, m.status, m.commission_bps, m.visma_commission_level AS cp,
+        coalesce((SELECT jsonb_agg(DISTINCT d.vat_bps) FROM public.deals d WHERE d.merchant_id = m.id AND d.status = 'live'), '[]'::jsonb) AS vat
+      FROM public.merchants m ORDER BY m.display_name, m.id`;
+  }
   async setStatus(id: string, status: MerchantStatus): Promise<boolean> {
     const rows = await this.sql`UPDATE public.merchants SET status = ${status}, updated_at = now() WHERE id = ${id} RETURNING id`;
     return rows.length > 0;

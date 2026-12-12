@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import { adminMerchantCreateSchema, adminMerchantPaymentsSchema, localeSchema, merchantStatusSchema, uuidSchema } from '@vendelia/shared';
+import { adminMerchantCreateSchema, adminMerchantPaymentsSchema, localeSchema, merchantCommissionSchema, merchantStatusSchema, uuidSchema } from '@vendelia/shared';
 import { HttpProblem } from '../../errors';
 import type { MerchantService } from './service';
 import { sessionToken } from '../auth/config';
 import { DuplicateBusinessIdProblem } from './repository';
 /** The app's /api/admin/* hook verifies active admin sessions for every handler. */
-export async function merchantRoutes(app: FastifyInstance, { service, auth, boarding }: {
+export async function merchantRoutes(app: FastifyInstance, { service, auth, boarding, policy, visma }: {
   service: MerchantService; auth: import('../auth/service').AuthService; boarding: import('./boarding').BoardingService;
+  policy: import('../../config').PlatformConfig; visma: import('../../integrations/payments/visma-pay').VismaPayClient | null;
 }) {
   app.get('/api/admin/merchants', async () => ({ merchants: await service.list() }));
   app.get<{ Params: { id: string } }>('/api/admin/merchants/:id', async request => {
@@ -42,6 +43,15 @@ export async function merchantRoutes(app: FastifyInstance, { service, auth, boar
       return reply.code(400).send({ error: 'validation_failed', message: 'Invalid payment details', fields });
     }
     return { merchant: await service.setPayments(request.params.id, parsed.data) };
+  });
+  app.get('/api/admin/commission', async () => service.commissions(policy, visma));
+  // Applies to new purchases only; sold vouchers keep the rate saved on the sale.
+  app.put<{ Params: { id: string } }>('/api/admin/merchants/:id/commission', async request => {
+    if (!uuidSchema.safeParse(request.params.id).success) throw new HttpProblem(400, 'invalidId');
+    const parsed = merchantCommissionSchema.safeParse(request.body);
+    if (!parsed.success) throw new HttpProblem(400, 'invalid_request');
+    await service.setCommission(request.params.id, parsed.data.commissionBps);
+    return service.commissions(policy, visma);
   });
   // Visma Pay Boarding API: start the business's application, re-read its status, or re-send the signing email.
   app.post<{ Params: { id: string } }>('/api/admin/merchants/:id/boarding', async request => {

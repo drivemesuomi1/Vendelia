@@ -80,6 +80,19 @@ export function orderConfig(env: NodeJS.ProcessEnv = process.env): OrderConfig {
   };
 }
 
+/** "20/25.5=PRO-1, 20/13.5=PRO-2": commission % / VAT % of the service = Visma Pay level code. */
+export function commissionLevels(value: string | undefined): Record<string, string> {
+  const levels: Record<string, string> = {};
+  for (const entry of (value ?? "").split(",").map((e) => e.trim()).filter(Boolean)) {
+    const match = /^(\d{1,2}(?:\.\d{1,2})?)\/(\d{1,2}(?:\.\d{1,2})?)=([\w-]{1,64})$/.exec(entry);
+    if (!match) throw new Error("Invalid VISMA_PAY_COMMISSION_LEVELS");
+    const key = `${Math.round(Number(match[1]) * 100)}:${Math.round(Number(match[2]) * 100)}`;
+    if (levels[key]) throw new Error("Duplicate rate in VISMA_PAY_COMMISSION_LEVELS");
+    levels[key] = match[3]!;
+  }
+  return levels;
+}
+
 /** PAYMENT_PROVIDER=visma turns on Visma Pay; its keys are then required. */
 export function vismaConfig(env: NodeJS.ProcessEnv, siteUrl: string): VismaPayConfig | null {
   const provider = env.PAYMENT_PROVIDER?.trim().toLowerCase() || "none";
@@ -100,6 +113,7 @@ export function vismaConfig(env: NodeJS.ProcessEnv, siteUrl: string): VismaPayCo
     privateKey: required("VISMA_PAY_PRIVATE_KEY"),
     version,
     defaultCommissionLevel: required("VISMA_PAY_COMMISSION_LEVEL"),
+    commissionLevels: commissionLevels(env.VISMA_PAY_COMMISSION_LEVELS),
     callbackBaseUrl,
     apiBaseUrl: (env.VISMA_PAY_API_URL?.trim() || "https://www.vismapay.com/pbwapi").replace(/\/+$/, ""),
   };

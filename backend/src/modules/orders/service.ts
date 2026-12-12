@@ -132,10 +132,12 @@ export class OrderService {
       for (const [index, line] of priced.lines.entries()) {
         const [item] = await tx<{ id: string }[]>`
           INSERT INTO public.order_items (order_id, line_no, deal_id, option_id, qty, unit_price_cents, total_cents,
-            vat_bps, title, option_label, merchant_name)
+            vat_bps, title, option_label, merchant_name, commission_bps, commission_vat_bps)
           VALUES (${created!.id}, ${index + 1}, ${line.dealId}, ${line.optionId}, ${line.qty}, ${line.unitPriceCents},
             ${line.totalCents}, ${line.vatBps}, ${JSON.stringify(line.baseTitle ?? line.title)},
-            ${line.optionLabel ? JSON.stringify(line.optionLabel) : null}, ${line.merchantName})
+            ${line.optionLabel ? JSON.stringify(line.optionLabel) : null}, ${line.merchantName},
+            (SELECT coalesce(m.commission_bps, ${this.policy.commissionBps}::int) FROM public.merchants m WHERE m.id = ${merchantOf.get(line.dealId)!}),
+            ${this.policy.commissionVatBps})
           RETURNING id`;
         // One voucher, code and QR per unit bought.
         for (let unit = 0; unit < line.qty; unit++) {
@@ -169,8 +171,9 @@ export class OrderService {
 
     // Payments open per business only after Visma Pay has approved its merchant application.
     const merchantIds = [...new Set(priced.lines.map((line) => merchantOf.get(line.dealId)!))];
-    const merchants = await this.sql<{ id: string; status: string; sub_id: number | null; app_status: string; cp: string | null }[]>`
-      SELECT id, status, visma_sub_merchant_id AS sub_id, visma_application_status AS app_status, visma_commission_level AS cp
+    const merchants = await this.sql<{ id: string; status: string; sub_id: number | null; app_status: string; cp: string | null; commission_bps: number }[]>`
+      SELECT id, status, visma_sub_merchant_id AS sub_id, visma_application_status AS app_status, visma_commission_level AS cp,
+        coalesce(commission_bps, ${this.policy.commissionBps}::int) AS commission_bps
       FROM public.merchants WHERE id IN ${this.sql(merchantIds)}`;
     const byId = new Map(merchants.map((m) => [m.id, m]));
     if (merchantIds.some((id) => {
@@ -179,6 +182,14 @@ export class OrderService {
     })) throw new HttpProblem(409, "merchantPaymentsPending");
     // wp3.2 shows one business as the seller, so a payment may hold only that business's products.
     if (visma.version === "wp3.2" && merchantIds.length > 1) throw new HttpProblem(409, "oneBusinessPerOrder");
+    // Visma Pay withholds exactly what the level says, so a rate without its own level is refused, never approximated.
+    const levels = priced.lines.map((line) => {
+      const m = byId.get(merchantOf.get(line.dealId)!)!;
+      const level = commissionLevel(visma, this.policy, m, line.vatBps);
+      if (!level) console.error(`No Visma Pay commission level for ${m.commission_bps} bps at VAT ${line.vatBps} bps (business ${m.id}); add it to VISMA_PAY_COMMISSION_LEVELS`);
+      return level;
+    });
+    if (levels.some((level) => !level)) throw new HttpProblem(409, "merchantPaymentsPending");
 
     const email = input.contact.email.toLowerCase();
     const accessToken = randomBytes(32).toString("base64url");
@@ -198,13 +209,15 @@ export class OrderService {
       const products: VismaProduct[] = [];
       for (const [index, line] of priced.lines.entries()) {
         const merchant = byId.get(merchantOf.get(line.dealId)!)!;
-        const cp = merchant.cp || visma.defaultCommissionLevel;
+        const cp = levels[index]!;
         const [item] = await tx<{ id: string }[]>`
           INSERT INTO public.order_items (order_id, line_no, deal_id, option_id, qty, unit_price_cents, total_cents,
-            vat_bps, title, option_label, merchant_name, visma_sub_merchant_id, visma_commission_level)
+            vat_bps, title, option_label, merchant_name, visma_sub_merchant_id, visma_commission_level,
+            commission_bps, commission_vat_bps)
           VALUES (${created!.id}, ${index + 1}, ${line.dealId}, ${line.optionId}, ${line.qty}, ${line.unitPriceCents},
             ${line.totalCents}, ${line.vatBps}, ${JSON.stringify(line.baseTitle ?? line.title)},
-            ${line.optionLabel ? JSON.stringify(line.optionLabel) : null}, ${line.merchantName}, ${merchant.sub_id}, ${cp})
+            ${line.optionLabel ? JSON.stringify(line.optionLabel) : null}, ${line.merchantName}, ${merchant.sub_id}, ${cp},
+            ${merchant.commission_bps}, ${this.policy.commissionVatBps})
           RETURNING id`;
         products.push(vismaProduct(item!.id, line, locale, merchant.sub_id!, cp));
       }
@@ -492,21 +505,21 @@ export class OrderService {
   /**
    * Marks one of the business's own vouchers as used. A single conditional UPDATE does it, so the voucher must
    * still be active and unexpired at that moment and two tills cannot both redeem it. Refusals return why,
-   * with the same results as the lookup. The payout uses the current commission, like the portal's payout box.
+   * with the same results as the lookup. The payout uses the commission the voucher was sold at.
    */
   async redeemForMerchant(rawCode: string, merchantId: string, actorId: string): Promise<{ redeemed: boolean; voucher: RedeemLookupDTO }> {
     const parsed = voucherCodeSchema.safeParse(rawCode);
     if (!parsed.success) return { redeemed: false, voucher: { code: rawCode.trim().toUpperCase(), result: 'not_found' } };
-    const [row] = await this.sql<{ price_cents: number; vat_bps: number }[]>`
+    const [row] = await this.sql<(Rates & { price_cents: number; vat_bps: number })[]>`
       UPDATE public.vouchers v SET status = 'redeemed', redeemed_at = now(),
         redeemed_by = ${actorId}, redeemed_by_role = 'merchant'
       FROM public.order_items oi
       WHERE oi.id = v.order_item_id AND v.code = ${parsed.data} AND v.merchant_id = ${merchantId}
         AND v.status = 'active' AND v.expires_at > now() AND v.redeemed_at IS NULL AND v.refunded_at IS NULL
-      RETURNING v.price_cents, oi.vat_bps`;
+      RETURNING v.price_cents, oi.vat_bps, coalesce(oi.commission_bps, ${this.policy.commissionBps}::int) AS commission_bps, coalesce(oi.commission_vat_bps, ${this.policy.commissionVatBps}::int) AS commission_vat_bps`;
     const voucher = await this.lookupForMerchant(parsed.data, merchantId);
     if (!row) return { redeemed: false, voucher };
-    return { redeemed: true, voucher: { ...voucher, payoutCents: payoutCents(row.price_cents, row.vat_bps, this.policy) } };
+    return { redeemed: true, voucher: { ...voucher, payoutCents: payoutCents(row.price_cents, row.vat_bps, ratesOf(row)) } };
   }
 
   /** Admin support redemption: same single-use/expiry rules, attributed to the verified admin. */
@@ -528,15 +541,17 @@ export class OrderService {
     return voucher;
   }
 
-  /** Current-rate earnings preview for the session's merchant, with no buyer contact information. */
+  /** Earnings preview for the session's merchant, each sale at its own rate, with no buyer contact information. */
   async merchantPayoutPreview(merchantId: string): Promise<MerchantPayoutPreviewDTO> {
+    const [current] = await this.sql<{ commission_bps: number | null }[]>`SELECT commission_bps FROM public.merchants WHERE id = ${merchantId}`;
     const rows = await this.sql<{
+      commission_bps: number; commission_vat_bps: number;
       code: string; title: LocalizedText; option_label: LocalizedText | null; slug: string; number: string;
       redeemed_at: string; issued_at: string; is_test: boolean; price_cents: number; vat_bps: number;
     }[]>`
       SELECT v.code, oi.title, oi.option_label, d.slug, o.number,
         to_json(v.redeemed_at) AS redeemed_at, to_json(v.issued_at) AS issued_at,
-        (v.is_test OR o.is_test) AS is_test, v.price_cents, oi.vat_bps
+        (v.is_test OR o.is_test) AS is_test, v.price_cents, oi.vat_bps, coalesce(oi.commission_bps, ${this.policy.commissionBps}::int) AS commission_bps, coalesce(oi.commission_vat_bps, ${this.policy.commissionVatBps}::int) AS commission_vat_bps
       FROM public.vouchers v
       JOIN public.order_items oi ON oi.id = v.order_item_id
       JOIN public.orders o ON o.id = v.order_id
@@ -544,12 +559,13 @@ export class OrderService {
       WHERE v.merchant_id = ${merchantId} AND v.status = 'redeemed' AND v.redeemed_at IS NOT NULL
       ORDER BY v.redeemed_at DESC, v.id DESC LIMIT 201`;
     return {
-      preview: true, commissionBps: this.policy.commissionBps, commissionVatBps: this.policy.commissionVatBps,
+      preview: true, commissionBps: current?.commission_bps ?? this.policy.commissionBps, commissionVatBps: this.policy.commissionVatBps,
       hasMore: rows.length > 200,
       rows: rows.slice(0, 200).map(r => ({
         code: r.code, title: r.title, optionLabel: r.option_label, dealSlug: r.slug, orderNumber: r.number,
         redeemedAt: iso(r.redeemed_at), issuedAt: iso(r.issued_at), test: r.is_test, vatBps: r.vat_bps,
-        ...voucherSplit(r.price_cents, r.vat_bps, this.policy),
+        commissionBps: r.commission_bps, commissionVatBps: r.commission_vat_bps,
+        ...voucherSplit(r.price_cents, r.vat_bps, ratesOf(r)),
       })),
     };
   }
@@ -661,31 +677,31 @@ export class OrderService {
   /**
    * Platform money from the database: sold vouchers per Helsinki day (last ~13 months), what each business has earned,
    * and refunds. A sale is a voucher on a paid order that was not refunded; test orders only when `includeTest`.
-   * Each voucher is split on its own (same rounding as the business payout view), at the current commission rates.
+   * Each voucher is split on its own (same rounding as the business payout view), at the commission it was sold at.
    */
   async adminFinance(includeTest: boolean): Promise<AdminFinanceDTO> {
     const sold = includeTest
       ? this.sql`(o.status = 'paid' OR o.status = 'test_unpaid')`
       : this.sql`(o.status = 'paid' AND NOT o.is_test AND NOT v.is_test)`;
     const [dayRows, merchantRows, [refunded]] = await Promise.all([
-      this.sql<{ day: string; vat_bps: number; price_cents: number; n: number }[]>`
+      this.sql<(Rates & { day: string; vat_bps: number; price_cents: number; n: number })[]>`
         SELECT to_char((v.issued_at AT TIME ZONE 'Europe/Helsinki')::date, 'YYYY-MM-DD') AS day,
-          oi.vat_bps, v.price_cents, count(*)::int AS n
+          oi.vat_bps, v.price_cents, coalesce(oi.commission_bps, ${this.policy.commissionBps}::int) AS commission_bps, coalesce(oi.commission_vat_bps, ${this.policy.commissionVatBps}::int) AS commission_vat_bps, count(*)::int AS n
         FROM public.vouchers v
         JOIN public.order_items oi ON oi.id = v.order_item_id
         JOIN public.orders o ON o.id = v.order_id
         WHERE ${sold} AND v.status <> 'refunded' AND v.issued_at >= now() - interval '400 days'
-        GROUP BY 1, 2, 3 ORDER BY 1`,
-      this.sql<{ merchant_id: string; name: string; state: 'redeemed' | 'open'; vat_bps: number; price_cents: number; n: number; last_redeemed_at: string | null }[]>`
+        GROUP BY 1, 2, 3, 4, 5 ORDER BY 1`,
+      this.sql<(Rates & { merchant_id: string; name: string; state: 'redeemed' | 'open'; vat_bps: number; price_cents: number; n: number; last_redeemed_at: string | null })[]>`
         SELECT v.merchant_id, m.display_name AS name,
           CASE WHEN v.status = 'redeemed' THEN 'redeemed' ELSE 'open' END AS state,
-          oi.vat_bps, v.price_cents, count(*)::int AS n, to_json(max(v.redeemed_at)) AS last_redeemed_at
+          oi.vat_bps, v.price_cents, coalesce(oi.commission_bps, ${this.policy.commissionBps}::int) AS commission_bps, coalesce(oi.commission_vat_bps, ${this.policy.commissionVatBps}::int) AS commission_vat_bps, count(*)::int AS n, to_json(max(v.redeemed_at)) AS last_redeemed_at
         FROM public.vouchers v
         JOIN public.order_items oi ON oi.id = v.order_item_id
         JOIN public.orders o ON o.id = v.order_id
         JOIN public.merchants m ON m.id = v.merchant_id
         WHERE ${sold} AND (v.status = 'redeemed' OR (v.status = 'active' AND v.expires_at > now()))
-        GROUP BY 1, 2, 3, 4, 5`,
+        GROUP BY 1, 2, 3, 4, 5, 6, 7`,
       this.sql<{ n: number; gross: number }[]>`
         SELECT count(*)::int AS n, coalesce(sum(v.price_cents), 0)::int AS gross
         FROM public.vouchers v JOIN public.orders o ON o.id = v.order_id
@@ -696,7 +712,7 @@ export class OrderService {
     for (const r of dayRows) {
       const day = days.get(r.day) ?? { date: r.day, vouchers: 0, grossCents: 0, netCents: 0, saleVatCents: 0,
         commissionCents: 0, commissionVatCents: 0, feeCents: 0, payoutCents: 0 };
-      const split = voucherSplit(r.price_cents, r.vat_bps, this.policy);
+      const split = voucherSplit(r.price_cents, r.vat_bps, ratesOf(r));
       for (const k of ['grossCents', 'netCents', 'saleVatCents', 'commissionCents', 'commissionVatCents', 'feeCents', 'payoutCents'] as const) {
         day[k] += split[k] * r.n;
       }
@@ -708,7 +724,7 @@ export class OrderService {
     for (const r of merchantRows) {
       const m = merchants.get(r.merchant_id) ?? { merchantId: r.merchant_id, name: r.name, redeemedVouchers: 0,
         redeemedPayoutCents: 0, openVouchers: 0, openPayoutCents: 0, lastRedeemedAt: null };
-      const payout = payoutCents(r.price_cents, r.vat_bps, this.policy) * r.n;
+      const payout = payoutCents(r.price_cents, r.vat_bps, ratesOf(r)) * r.n;
       if (r.state === 'redeemed') {
         m.redeemedVouchers += r.n;
         m.redeemedPayoutCents += payout;
@@ -741,6 +757,7 @@ export class OrderService {
 
   private async adminVouchersWhere(where: ReturnType<Sql>, order: ReturnType<Sql>, limit?: number): Promise<AdminVoucherDTO[]> {
     const rows = await this.sql<{
+      commission_bps: number; commission_vat_bps: number;
       code: string; status: VoucherStatus; is_test: boolean; price_cents: number; vat_bps: number;
       title: LocalizedText; option_label: LocalizedText | null; recipient_name: string | null;
       issued_at: string; expires_at: string; cancellable_until: string | null; redeemed_at: string | null; refunded_at: string | null;
@@ -749,7 +766,7 @@ export class OrderService {
       order_id: string; number: string; order_status: string; email: string; first_name: string; last_name: string; phone: string | null;
       payment_method: string; total_cents: number; created_at: string; paid_at: string | null; email_status: string;
     }[]>`
-      SELECT v.code, v.status, v.is_test, v.price_cents, oi.vat_bps, oi.title, oi.option_label, v.recipient_name,
+      SELECT v.code, v.status, v.is_test, v.price_cents, oi.vat_bps, coalesce(oi.commission_bps, ${this.policy.commissionBps}::int) AS commission_bps, coalesce(oi.commission_vat_bps, ${this.policy.commissionVatBps}::int) AS commission_vat_bps, oi.title, oi.option_label, v.recipient_name,
         to_json(v.issued_at) AS issued_at, to_json(v.expires_at) AS expires_at, to_json(v.cancellable_until) AS cancellable_until,
         to_json(v.redeemed_at) AS redeemed_at, to_json(v.refunded_at) AS refunded_at,
         v.redeemed_by, v.redeemed_by_role, actor.display_name AS redeemed_by_name,
@@ -768,7 +785,7 @@ export class OrderService {
       // An active voucher past its date is shown as expired, as the lookup does.
       status: r.status === 'active' && Date.parse(r.expires_at) < Date.now() ? 'expired' : r.status,
       test: r.is_test, title: r.title, optionLabel: r.option_label,
-      priceCents: r.price_cents, vatBps: r.vat_bps, payoutCents: payoutCents(r.price_cents, r.vat_bps, this.policy),
+      priceCents: r.price_cents, vatBps: r.vat_bps, payoutCents: payoutCents(r.price_cents, r.vat_bps, ratesOf(r)),
       issuedAt: iso(r.issued_at), expiresAt: iso(r.expires_at), cancellableUntil: isoOrNull(r.cancellable_until),
       redeemedAt: isoOrNull(r.redeemed_at), refundedAt: isoOrNull(r.refunded_at), recipientName: r.recipient_name,
       redeemedByRole: r.redeemed_by_role,
@@ -909,11 +926,26 @@ function howToText(list: LocalizedList): LocalizedText | null {
 }
 
 /** What the business receives for one voucher: commission is charged on the VAT-exclusive price, with VAT on it. */
-function payoutCents(grossCents: number, vatBps: number, policy: PlatformConfig) {
-  return voucherSplit(grossCents, vatBps, policy).payoutCents;
+function payoutCents(grossCents: number, vatBps: number, rates: CommissionRates) {
+  return voucherSplit(grossCents, vatBps, rates).payoutCents;
 }
 
-function voucherSplit(grossCents: number, vatBps: number, policy: PlatformConfig) {
+type CommissionRates = Pick<PlatformConfig, "commissionBps" | "commissionVatBps">;
+/** Commission columns of a sale: the rates saved at purchase, or the platform's for sales made before they were saved. */
+interface Rates { commission_bps: number; commission_vat_bps: number }
+const ratesOf = (row: Rates): CommissionRates => ({ commissionBps: row.commission_bps, commissionVatBps: row.commission_vat_bps });
+
+/**
+ * Visma Pay commission level (cp) for a business's rate at a deal's VAT rate; null when there is none. A code set by
+ * hand on the business wins. The default level stands only for the platform rate at the VAT rate of the commission.
+ */
+export function commissionLevel(visma: Pick<VismaPayClient, "commissionLevels" | "defaultCommissionLevel">, policy: CommissionRates,
+  merchant: { cp: string | null; commission_bps: number }, vatBps: number): string | null {
+  return merchant.cp || visma.commissionLevels[`${merchant.commission_bps}:${vatBps}`]
+    || (merchant.commission_bps === policy.commissionBps && vatBps === policy.commissionVatBps ? visma.defaultCommissionLevel : null);
+}
+
+function voucherSplit(grossCents: number, vatBps: number, policy: CommissionRates) {
   const netCents = Math.round((grossCents * 10000) / (10000 + vatBps));
   const commissionCents = Math.round((netCents * policy.commissionBps) / 10000);
   const commissionVatCents = Math.round((commissionCents * policy.commissionVatBps) / 10000);
